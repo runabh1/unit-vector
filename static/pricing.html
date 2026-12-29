@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UnitVector — Transparent Pricing &amp; Early Access</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    .pricing-head {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .pricing-head h1 { font-size: clamp(26px, 3.6vw, 38px); letter-spacing: -0.03em; margin: 10px 0 6px; }
+    .pricing-head p { color: var(--text-secondary); margin: 0; max-width: 64ch; }
+    .curr-toggle {
+      display: inline-flex; background: var(--bg-card); border: 1px solid var(--border-strong);
+      border-radius: 8px; padding: 3px; gap: 2px;
+    }
+    .curr-toggle button {
+      background: transparent; border: none; color: var(--text-secondary);
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .curr-toggle button.active { background: var(--indigo); color: #fff; }
+    .tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .tier-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+    }
+    .tier-card.featured { border-color: rgba(99, 102, 241, 0.55); box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25); }
+    .tier-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .tier-top h2 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+    .pill-live {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .price-val { font-family: var(--font-mono); font-size: 28px; font-weight: 700; margin: 12px 0 4px; }
+    .price-sub { font-size: 12.5px; color: var(--text-muted); }
+    .tier-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+    .tier-list li::before { content: "✓ "; color: var(--emerald); font-weight: 700; }
+    .faq-box { margin-top: 24px; }
+    @media (max-width: 900px) { .tier-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-nav">
+    <a href="/" class="brand-link">
+      <span class="brand-badge">UV</span>
+      <span>UnitVector</span>
+    </a>
+    <nav class="nav-center" aria-label="Primary navigation">
+      <a href="/">Product</a>
+      <a href="/app">Live Workspace</a>
+      <a href="/pitch">Investor Pitch</a>
+      <a href="/pricing" class="active">Pricing</a>
+      <a href="/privacy">Data Privacy</a>
+    </nav>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a href="/app?sample=1" class="btn btn-primary">Live Demo &rarr;</a>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <div class="pricing-head">
+      <div>
+        <span class="pill-sample">TRANSPARENT STAGES · HONEST ACCESS STATUS</span>
+        <h1>Start with a free margin audit. Scale into automated forensics.</h1>
+        <p>
+          Self-serve sample &amp; CSV audits run live today with zero signup. Paid concierge audits and automated
+          billing integrations are labeled <strong>Early Access</strong> until generally available.
+        </p>
+      </div>
+      <div class="curr-toggle" role="group" aria-label="Currency toggle">
+        <button type="button" data-curr="INR" class="active">&#8377; INR</button>
+        <button type="button" data-curr="USD">$ USD</button>
+      </div>
+    </div>
+
+    <section class="tier-grid">
+      <article class="tier-card featured">
+        <div>
+          <div class="tier-top">
+            <h2>Free Sample &amp; CSV Audit</h2>
+            <span class="pill-live">LIVE NOW</span>
+          </div>
+          <div class="price-val" data-inr="&#8377;0" data-usd="$0">&#8377;0</div>
+          <div class="price-sub">Single-session demo &middot; No login required</div>
+          <ul class="tier-list">
+            <li>200-account synthetic AI-SaaS sample dataset</li>
+            <li>Stripe, Razorpay &amp; custom CSV/Excel upload</li>
+            <li>Pareto frontier + elasticity sensitivity simulator</li>
+            <li>4,000-path Monte Carlo cash runway simulation</li>
+            <li>1-click 2-page PDF Board Memo export</li>
+          </ul>
+        </div>
+        <a href="/app?sample=1" class="btn btn-emerald" style="width:100%">Run Free Audit Now &rarr;</a>
+      </article>
+
+      <article class="tier-card">
+        <div>
+          <div class="tier-top">
+            <h2>Paid Margin &amp; Pricing Audit</h2>
+            <span class="pill-early">EARLY ACCESS</span>
+          </div>
+          <div class="price-val" data-inr="&#8377;40,000" data-usd="$499">&#8377;40,000</div>
+          <div class="price-sub">One-time 48-hour concierge sprint (for design partners: waived)</div>
+          <ul class="tier-list">
+            <li>Multi-source reconciliation (Stripe/Razorpay + AWS/OpenAI)</li>
+            <li>Per-feature LLM token &amp; GPU cost attribution</li>
+            <li>Cohort-calibrated price &amp; P85 cap recommendation</li>
+            <li>Board-ready slide + PDF pricing migration plan</li>
+            <li>1-on-1 walkthrough with founder</li>
+          </ul>
+        </div>
+        <a href="/pitch#waitlist" class="btn btn-ghost" style="width:100%">Request Design-Partner Audit &rarr;</a>
+      </article>
+
+      <article class="tier-card">
+        <div>
+          <div class="tier-top">
+            <h2>UnitVector SaaS Pro</h2>
+            <span class="pill-early">EARLY ACCESS</span>
+          </div>
+          <div class="price-val" data-inr="&#8377;16,500/mo" data-usd="$199/mo">&#8377;16,500/mo</div>
+          <div class="price-sub">Planned self-serve subscription &middot; Enterprise custom on request</div>
+          <ul class="tier-list">
+            <li>Read-only OAuth sync with Stripe &amp; Razorpay</li>
+            <li>Continuous OpenAI, Anthropic &amp; Bedrock COGS ingestion</li>
+            <li>Weekly Whale-Bleed Slack/email anomaly alerts</li>
+            <li>Multi-workspace team auth &amp; audit history</li>
+            <li>Zero-egress VPC Docker deployment option</li>
+          </ul>
+        </div>
+        <a href="/pitch#waitlist" class="btn btn-ghost" style="width:100%">Join SaaS Waitlist &rarr;</a>
+      </article>
+    </section>
+
+    <section class="panel-card faq-box">
+      <h2 style="margin:0 0 8px;font-size:16px">Why are Paid Audits &amp; SaaS Pro marked Early Access?</h2>
+      <p style="margin:0;color:var(--text-secondary)">
+        We never list live checkout flows for features that are not yet automated end-to-end. Today, the core Python
+        margin forensics, Monte Carlo simulator, CSV mapper, and Board Memo PDF generator are 100% functional and free to run.
+        Automated OAuth connectors for Stripe/OpenAI are being scoped with our initial design partners.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>UnitVector &middot; Prototype Stage &middot; Honest Feature Status</span>
+    <div style="display:flex;gap:16px">
+      <a href="/app?sample=1">Workspace</a>
+      <a href="/pitch">Pitch</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll(".curr-toggle button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const curr = btn.dataset.curr;
+        document.querySelectorAll(".curr-toggle button").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".price-val").forEach((el) => {
+          el.textContent = curr === "USD" ? el.dataset.usd : el.dataset.inr;
+        });
+      });
+    });
+
+    fetch("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_name: "page_view", page: "/pricing" })
+    }).catch(() => {});
+  </script>
+</body>
+</html>

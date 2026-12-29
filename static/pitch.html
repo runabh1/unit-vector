@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UnitVector — Investor Brief &amp; Design Partner Waitlist</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    .pitch-hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: stretch;
+      margin-bottom: 24px;
+    }
+    .pitch-hero h1 { font-size: clamp(26px, 3.6vw, 40px); letter-spacing: -0.03em; margin: 10px 0 10px; line-height: 1.12; }
+    .pitch-hero p.lead { color: var(--text-secondary); font-size: 14.5px; margin: 0 0 18px; }
+    .section-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .section-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .panel-card h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.01em; }
+    .panel-card h3 { margin: 0 0 6px; font-size: 14px; color: var(--indigo-bright); }
+    .panel-card p, .panel-card li { color: var(--text-secondary); font-size: 13.5px; margin: 0; }
+    .panel-card ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+    .loop-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .loop-step {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .loop-step .step-num { font-family: var(--font-mono); font-size: 10.5px; color: var(--indigo-bright); margin-bottom: 4px; }
+    .loop-step strong { display: block; font-size: 13px; margin-bottom: 4px; }
+    .loop-step span { font-size: 12px; color: var(--text-muted); display: block; }
+    .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .stat-tile { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat-tile span { font-size: 11.5px; color: var(--text-muted); display: block; }
+    .stat-tile strong { font-family: var(--font-mono); font-size: 20px; margin-top: 4px; display: block; color: var(--text); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+    .field input, .field select, .field textarea {
+      background: var(--bg-input); border: 1px solid var(--border-strong); color: var(--text);
+      border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 13px;
+    }
+    .field.full { grid-column: 1 / -1; }
+    .form-feedback { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; display: none; }
+    .form-feedback.ok { display: block; background: var(--emerald-soft); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .form-feedback.err { display: block; background: var(--rose-soft); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
+    @media (max-width: 920px) {
+      .pitch-hero, .section-grid, .section-grid-2, .loop-steps, .stat-row, .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-nav">
+    <a href="/" class="brand-link">
+      <span class="brand-badge">UV</span>
+      <span>UnitVector</span>
+    </a>
+    <nav class="nav-center" aria-label="Primary navigation">
+      <a href="/">Product</a>
+      <a href="/app">Live Workspace</a>
+      <a href="/pitch" class="active">Investor Pitch</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/privacy">Data Privacy</a>
+    </nav>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a href="#waitlist" class="btn btn-ghost">Design Partner Waitlist</a>
+      <a href="/app?sample=1" class="btn btn-emerald">Run Sample Audit &rarr;</a>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <section class="pitch-hero">
+      <div class="panel-card" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <span class="pill-sample">PROTOTYPE · SEEKING DESIGN PARTNERS · NO FAKE TRACTION</span>
+          <h1>AI-SaaS Gross Margin Forensics &amp; Pricing Optimization</h1>
+          <p class="lead">
+            AI startups grow top-line ARR fast while hiding negative gross-margin customers behind blended averages.
+            UnitVector pinpoints account-level LLM/GPU/support bleed and simulates exact pricing &amp; usage caps before churn hits cash runway.
+          </p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a href="/app?sample=1" class="btn btn-emerald btn-lg">Inspect Live 200-Acct Demo &rarr;</a>
+          <a href="/app?sample=1&tour=1" class="btn btn-ghost btn-lg">Take 4-Step Guided Tour</a>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong style="font-size:14px">60-Second Interactive Audit Flow</strong>
+          <span class="pill-sample">Sample Data</span>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 8px">
+          Live computed metrics from our synthetic 200-account AI-SaaS ledger (no mocks or pre-baked images):
+        </p>
+        <div class="stat-row" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+          <div class="stat-tile">
+            <span>Monthly Whale Bleed (Sample)</span>
+            <strong id="demoBleed" style="color:var(--rose)">--</strong>
+          </div>
+          <div class="stat-tile">
+            <span>Margin Today &rarr; Pareto Fix</span>
+            <strong id="demoMargin" style="color:var(--emerald)">--</strong>
+          </div>
+        </div>
+        <div class="loop-steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="loop-step"><div class="step-num">01 · BLEED</div><strong>Flag Negative Margin</strong><span>Sort accounts where COGS &gt; MRR</span></div>
+          <div class="loop-step"><div class="step-num">02 · CAUSE</div><strong>Split LLM / GPU / Support</strong><span>Open drawer per toxic customer</span></div>
+          <div class="loop-step"><div class="step-num">03 · FIX</div><strong>Simulate Pareto Caps</strong><span>Tune price, P85 cap &amp; elasticity</span></div>
+          <div class="loop-step"><div class="step-num">04 · PROOF</div><strong>4,000 Paths + Board PDF</strong><span>Export 2-page investor memo</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-grid">
+      <article class="panel-card">
+        <h3>THE PROBLEM</h3>
+        <h2>Blended margins hide toxic power users</h2>
+        <p>
+          In flat-tier AI products, the top 10–15% heaviest token &amp; GPU users routinely generate 2x–4x their
+          subscription revenue in variable inference and support COGS — silently dragging company gross margin below institutional 65–75% SaaS benchmarks.
+        </p>
+      </article>
+
+      <article class="panel-card">
+        <h3>WHY NOW</h3>
+        <h2>Variable LLM &amp; GPU COGS changed SaaS math</h2>
+        <p>
+          Classic cloud SaaS had ~5% marginal hosting cost per seat. Modern AI-native SaaS carries continuous
+          token, vector-search, and GPU inference cost per workflow, making telemetry-aware pricing survival-critical at Seed and Series A.
+        </p>
+      </article>
+
+      <article class="panel-card">
+        <h3>MARKET &amp; BUYER</h3>
+        <h2>B2B AI-SaaS founders, CFOs &amp; PE diligence teams</h2>
+        <p>
+          Targeting Seed–Series B AI application &amp; vertical copilot companies (&#8377;2 Cr–&#8377;100 Cr / $250K–$15M ARR)
+          repricing before fundraise diligence or cash crunch.
+        </p>
+      </article>
+    </section>
+
+    <section class="section-grid-2">
+      <article class="panel-card">
+        <h3>BUSINESS MODEL</h3>
+        <h2>Paid Margin Audits &rarr; Automated SaaS</h2>
+        <ul>
+          <li><strong>Step 1 (Today):</strong> Free self-serve CSV &amp; Sample Audit builds founder trust with immediate board-ready PDF output.</li>
+          <li><strong>Step 2 (Design Partners / Paid Audit):</strong> Concierge 48-hour margin teardown + pricing elasticity restructure.</li>
+          <li><strong>Step 3 (Early Access SaaS):</strong> Read-only Stripe/Razorpay + OpenAI/AWS billing sync with weekly whale-bleed alerts.</li>
+        </ul>
+      </article>
+
+      <article class="panel-card">
+        <h3>HONEST TRACTION &amp; STAGE</h3>
+        <h2>Working Prototype · Seeking First Design Partners</h2>
+        <p>
+          Zero fake customer logos or fabricated revenue. Live aggregate usage stored in SQLite (excluding automated tests where isolated):
+        </p>
+        <div class="stat-row">
+          <div class="stat-tile"><span>Page Views</span><strong id="stViews">--</strong></div>
+          <div class="stat-tile"><span>Sample Audits Run</span><strong id="stAudits">--</strong></div>
+          <div class="stat-tile"><span>PDF Memos Exported</span><strong id="stPdfs">--</strong></div>
+          <div class="stat-tile"><span>Waitlist Signups</span><strong id="stWaitlist">--</strong></div>
+        </div>
+        <p style="margin-top:10px;font-size:12px;color:var(--text-muted)">
+          Stage: Working FastAPI + deterministic simulation engine deployed live; applying to early startup grant/cloud-credit programs and onboarding initial design-partner audits.
+        </p>
+      </article>
+    </section>
+
+    <section class="section-grid-2">
+      <article class="panel-card">
+        <h3>THE ASK &amp; FOUNDER</h3>
+        <h2>Built by Runabh &middot; Looking for 5 AI-SaaS Design Partners</h2>
+        <ul>
+          <li><strong>Design Partners:</strong> B2B AI-SaaS founders willing to share an anonymized billing + usage CSV export for a free 48-hour margin teardown.</li>
+          <li><strong>Pre-Seed / Grant Interest:</strong> Feedback on enterprise billing connectors (Stripe, Razorpay, Snowflake, OpenAI Usage API) and audit workflow.</li>
+          <li><strong>Source &amp; Contact:</strong> <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener noreferrer" style="color:var(--indigo-bright)">github.com/runabh1/unit-vector</a></li>
+        </ul>
+      </article>
+
+      <article class="panel-card" id="waitlist">
+        <h3>JOIN WAITLIST / REQUEST AUDIT</h3>
+        <h2>Request Design Partner Early Access</h2>
+        <p>Submissions are persisted directly to our backend database (with optional SMTP owner alert when configured).</p>
+
+        <form id="waitlistForm">
+          <div class="form-grid">
+            <div class="field">
+              <label for="wlName">Full Name</label>
+              <input id="wlName" name="name" type="text" required placeholder="Aarav Mehta" />
+            </div>
+            <div class="field">
+              <label for="wlEmail">Work Email</label>
+              <input id="wlEmail" name="email" type="email" required placeholder="founder@company.ai" />
+            </div>
+            <div class="field">
+              <label for="wlCompany">Company</label>
+              <input id="wlCompany" name="company" type="text" placeholder="Acme Copilot Inc." />
+            </div>
+            <div class="field">
+              <label for="wlArr">Current ARR Band</label>
+              <select id="wlArr" name="arr_band">
+                <option value="Pre-revenue / Prototype">Pre-revenue / Prototype</option>
+                <option value="$100K - $1M ARR">$100K – $1M ARR</option>
+                <option value="$1M - $5M ARR" selected>$1M – $5M ARR</option>
+                <option value="$5M+ ARR">$5M+ ARR</option>
+                <option value="Investor / Diligence">Investor / Diligence</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="wlCase">What pricing or COGS question are you trying to solve?</label>
+              <textarea id="wlCase" name="use_case" rows="2" placeholder="Optional: e.g., Heavy RAG users on $99 flat plan losing money on Claude/OpenAI tokens"></textarea>
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <button type="submit" class="btn btn-emerald" id="wlSubmitBtn">Submit Waitlist Request</button>
+            <span style="font-size:12px;color:var(--text-muted)">No spam &middot; Direct founder response</span>
+          </div>
+        </form>
+        <div id="wlFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>UnitVector &middot; Prototype Stage &middot; Live Data From FastAPI + SQLite</span>
+    <div style="display:flex;gap:16px">
+      <a href="/app?sample=1">Workspace</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    function fmtUsd(v) {
+      return "$" + Math.round(v).toLocaleString("en-US");
+    }
+
+    async function loadRealStatsAndSample() {
+      try {
+        const statsRes = await fetch("/api/stats");
+        if (statsRes.ok) {
+          const st = await statsRes.json();
+          document.getElementById("stViews").textContent = st.page_views ?? 0;
+          document.getElementById("stAudits").textContent = st.sample_audits_run ?? 0;
+          document.getElementById("stPdfs").textContent = st.pdf_exports ?? 0;
+          document.getElementById("stWaitlist").textContent = st.waitlist_signups ?? 0;
+        }
+      } catch (_) {}
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            preset_id: "apex_ai",
+            currency: "USD",
+            levers: { price_lift_pct: 8.0, overage_threshold_pct: 85.0, cogs_reduction_pct: 12.0, n_simulations: 600 }
+          })
+        });
+        if (res.ok) {
+          const d = await res.json();
+          const s = d.forensics.summary;
+          document.getElementById("demoBleed").textContent = fmtUsd(s.baseline_monthly_bleed) + "/mo";
+          document.getElementById("demoMargin").textContent = `${s.baseline_gm_pct}% -> ${s.blended_gm_pct}%`;
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("waitlistForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("wlSubmitBtn");
+      const fb = document.getElementById("wlFeedback");
+      fb.className = "form-feedback";
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      const payload = {
+        name: document.getElementById("wlName").value.trim(),
+        email: document.getElementById("wlEmail").value.trim(),
+        company: document.getElementById("wlCompany").value.trim(),
+        arr_band: document.getElementById("wlArr").value,
+        use_case: document.getElementById("wlCase").value.trim()
+      };
+
+      try {
+        const res = await fetch("/api/waitlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          fb.textContent = data.detail || "Could not submit form. Check email format.";
+          fb.classList.add("err");
+        } else {
+          fb.textContent = `Saved (#${data.id}) in SQLite database. ${data.email_sent ? "Confirmation email notification sent." : (data.note || "Email relay not configured on server; submission persisted.")}`;
+          fb.classList.add("ok");
+          e.target.reset();
+          loadRealStatsAndSample();
+        }
+      } catch (err) {
+        fb.textContent = "Network error while saving submission.";
+        fb.classList.add("err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Waitlist Request";
+      }
+    });
+
+    fetch("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_name: "page_view", page: "/pitch" })
+    }).then(loadRealStatsAndSample).catch(loadRealStatsAndSample);
+  </script>
+</body>
+</html>

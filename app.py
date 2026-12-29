@@ -20,8 +20,17 @@ from engine.datasets import (
 )
 from engine.forensics import apply_levers_to_accounts, compute_pareto_pricing_frontier
 from engine.memo_pdf import build_executive_memo_pdf
-from engine.models import AnalyzeRequest, ColumnMapping, CurrencyMode, SimulationLevers, StressTestRequest
+from engine.models import (
+    AnalyticsEventRequest,
+    AnalyzeRequest,
+    ColumnMapping,
+    CurrencyMode,
+    SimulationLevers,
+    StressTestRequest,
+    WaitlistRequest,
+)
 from engine.montecarlo import compute_sensitivity_tornado, run_monte_carlo
+from engine.store import get_stats, record_event, save_waitlist_lead
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -126,11 +135,26 @@ async def app_workspace() -> FileResponse:
     return FileResponse(str(STATIC_DIR / "index.html"))
 
 
+@app.get("/pitch")
+async def pitch_page() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "pitch.html"))
+
+
+@app.get("/pricing")
+async def pricing_page() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "pricing.html"))
+
+
+@app.get("/privacy")
+async def privacy_page() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "privacy.html"))
+
+
 @app.get("/favicon.ico")
 async def favicon() -> Response:
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-        '<rect width="32" height="32" rx="8" fill="#5b46f6"/>'
+        '<rect width="32" height="32" rx="8" fill="#6366f1"/>'
         '<text x="16" y="21" text-anchor="middle" fill="white" '
         'font-family="sans-serif" font-size="14" font-weight="bold">UV</text></svg>'
     )
@@ -138,6 +162,7 @@ async def favicon() -> Response:
 
 
 @app.get("/api/health")
+@app.get("/api/ping")
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": "UnitVector"}
 
@@ -158,10 +183,10 @@ async def download_sample_csv(preset_id: str, currency: CurrencyMode = "INR") ->
     if preset_id == "minimal":
         scale = 36.0 if currency == "INR" else 1.0
         sample_rows = [
-            {"Customer": "Acme AI Labs", "Monthly_Revenue": round(1200 * scale, 2), "Usage_Units": 950000},
-            {"Customer": "Nova Commerce", "Monthly_Revenue": round(2800 * scale, 2), "Usage_Units": 210000},
-            {"Customer": "Pulse FinTech", "Monthly_Revenue": round(650 * scale, 2), "Usage_Units": 820000},
-            {"Customer": "Zenith Ops", "Monthly_Revenue": round(4500 * scale, 2), "Usage_Units": 180000},
+            {"Customer": "Acme AI Labs (Sample)", "Monthly_Revenue": round(1200 * scale, 2), "Usage_Units": 950000},
+            {"Customer": "Nova Commerce (Sample)", "Monthly_Revenue": round(2800 * scale, 2), "Usage_Units": 210000},
+            {"Customer": "Pulse FinTech (Sample)", "Monthly_Revenue": round(650 * scale, 2), "Usage_Units": 820000},
+            {"Customer": "Zenith Ops (Sample)", "Monthly_Revenue": round(4500 * scale, 2), "Usage_Units": 180000},
         ]
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=["Customer", "Monthly_Revenue", "Usage_Units"])
@@ -173,13 +198,48 @@ async def download_sample_csv(preset_id: str, currency: CurrencyMode = "INR") ->
             headers={"Content-Disposition": f'attachment; filename="unitvector_minimal_3col_{currency}.csv"'},
         )
 
+    if preset_id == "stripe":
+        sample_rows = [
+            {"Customer Name": "Northstar AI (Sample)", "Plan": "Pro Flat", "Monthly Amount": 990.0, "Tokens": 1850000, "Variable Cost": 1480.0, "Status": "active"},
+            {"Customer Name": "Veridian Ops (Sample)", "Plan": "Enterprise", "Monthly Amount": 3500.0, "Tokens": 620000, "Variable Cost": 780.0, "Status": "active"},
+            {"Customer Name": "Lumen Data (Sample)", "Plan": "Pro Flat", "Monthly Amount": 990.0, "Tokens": 1420000, "Variable Cost": 1190.0, "Status": "canceled"},
+            {"Customer Name": "Crest Workflow (Sample)", "Plan": "Growth", "Monthly Amount": 1800.0, "Tokens": 310000, "Variable Cost": 410.0, "Status": "active"},
+        ]
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(sample_rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(sample_rows)
+        return Response(
+            content=buf.getvalue().encode("utf-8"),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="unitvector_stripe_export_template.csv"'},
+        )
+
+    if preset_id == "razorpay":
+        sample_rows = [
+            {"Merchant / Customer": "Indus Copilot (Sample)", "Plan": "Scale Monthly", "Net_Billed_INR": 42000.0, "API_Calls": 2400000, "Infra_Cost_INR": 61500.0, "Churned": "no"},
+            {"Merchant / Customer": "Sankhya Fin (Sample)", "Plan": "Enterprise", "Net_Billed_INR": 145000.0, "API_Calls": 850000, "Infra_Cost_INR": 32000.0, "Churned": "no"},
+            {"Merchant / Customer": "Tvara Retail (Sample)", "Plan": "Starter", "Net_Billed_INR": 18000.0, "API_Calls": 1150000, "Infra_Cost_INR": 27400.0, "Churned": "yes"},
+            {"Merchant / Customer": "Banyan Cloud (Sample)", "Plan": "Scale Monthly", "Net_Billed_INR": 68000.0, "API_Calls": 490000, "Infra_Cost_INR": 19500.0, "Churned": "no"},
+        ]
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(sample_rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(sample_rows)
+        return Response(
+            content=buf.getvalue().encode("utf-8"),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="unitvector_razorpay_export_template.csv"'},
+        )
+
     rows = load_preset_accounts(preset_id, currency)
     buf = io.StringIO()
     fieldnames = [
         "account_id", "account_name", "segment", "plan",
-        "mrr", "cogs", "cac", "usage_units", "tenure_months", "churned",
+        "mrr", "cogs", "cogs_llm", "cogs_gpu", "cogs_support",
+        "cac", "usage_units", "tenure_months", "churned",
     ]
-    writer = csv.DictWriter(buf, fieldnames=fieldnames)
+    writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(rows)
     return Response(
@@ -253,6 +313,7 @@ async def upload_csv(
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Failed to parse uploaded file: {exc}") from exc
 
+    record_event("csv_uploaded", "/app")
     total_mrr = sum(r["mrr"] for r in rows)
     return JSONResponse({
         "dataset_name": file.filename or "Uploaded Ledger",
@@ -279,16 +340,74 @@ async def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     tornado = compute_sensitivity_tornado(accounts, req.levers)
     flags = _build_diligence_flags(forensics, mc, req.data_quality)
 
+    # Elasticity sensitivity range around current assumption (low / current / high churn sensitivity)
+    sensitivity_range = []
+    for lbl, mult in [("Low Sensitivity (0.6x)", 0.6), ("Current Assumption (1.0x)", 1.0), ("High Sensitivity (1.6x)", 1.6)]:
+        el_val = round(min(1.5, max(0.0, req.levers.price_elasticity * mult)), 2)
+        trial = req.levers.model_copy(update={"price_elasticity": el_val})
+        f_el = apply_levers_to_accounts(accounts, trial)
+        s_el = f_el["summary"]
+        annual_ret = max(0.0, 100.0 - s_el["weighted_monthly_churn_pct"] * 12.0)
+        sensitivity_range.append({
+            "label": lbl,
+            "elasticity": el_val,
+            "monthly_churn_pct": s_el["weighted_monthly_churn_pct"],
+            "annual_retention_pct": round(annual_ret, 1),
+            "blended_gm_pct": s_el["blended_gm_pct"],
+            "total_arr": s_el["total_arr"],
+        })
+
+    # Plain-English WHY the Pareto Optimal recommendation wins
+    rec = pareto.get("recommended") or {}
+    s_cur = forensics["summary"]
+    base_annual_bleed = float(s_cur.get("baseline_annual_bleed", s_cur["annual_bleed"]))
+    rec_annual_bleed = float(rec.get("annual_bleed", s_cur["annual_bleed"]))
+    annualized_savings = max(0.0, base_annual_bleed - rec_annual_bleed) + max(
+        0.0, float(rec.get("total_arr", s_cur["total_arr"])) - float(s_cur["baseline_arr"])
+    ) * 0.65
+    pareto_why = (
+        f"Recommends {rec.get('label', 'Hybrid Cap')}: cuts annual toxic bleed from "
+        f"{round(base_annual_bleed / max(s_cur['baseline_arr'], 1) * 100, 1)}% of ARR down to "
+        f"{rec.get('toxic_count', 0)} accounts, lifting Blended Gross Margin from {s_cur['baseline_gm_pct']}% "
+        f"to {rec.get('blended_gm_pct', s_cur['blended_gm_pct'])}% even after pricing elasticity churn."
+    )
+
     return {
         "dataset_name": name,
+        "is_sample_data": not bool(req.custom_rows),
         "currency": req.currency,
         "data_quality": req.data_quality,
         "forensics": _serialize_forensics_public(forensics),
         "montecarlo": mc,
-        "pareto": pareto,
+        "pareto": {**pareto, "why_recommended": pareto_why},
+        "elasticity_sensitivity": sensitivity_range,
+        "annualized_savings": round(annualized_savings, 2),
         "tornado": tornado,
         "diligence_flags": flags,
     }
+
+
+@app.post("/api/waitlist")
+async def join_waitlist(req: WaitlistRequest) -> dict[str, Any]:
+    if "@" not in req.email or "." not in req.email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid work email address.")
+    return save_waitlist_lead(req.name, req.email, req.company, req.arr_band, req.use_case)
+
+
+@app.get("/api/waitlist/count")
+async def waitlist_count() -> dict[str, int]:
+    stats = get_stats()
+    return {"count": stats["waitlist_signups"]}
+
+
+@app.post("/api/events")
+async def log_event(req: AnalyticsEventRequest) -> dict[str, Any]:
+    return record_event(req.event_name, req.page)
+
+
+@app.get("/api/stats")
+async def public_stats() -> dict[str, int]:
+    return get_stats()
 
 
 @app.post("/api/stress-test")
@@ -370,6 +489,7 @@ async def export_pdf(req: AnalyzeRequest) -> Response:
     tornado = compute_sensitivity_tornado(accounts, req.levers)
     flags = _build_diligence_flags(forensics, mc, req.data_quality)
 
+    record_event("pdf_exported", "/app")
     pdf_bytes = build_executive_memo_pdf(name, req.currency, forensics, mc, pareto, tornado, flags, req.data_quality)
     safe_slug = "".join(ch if ch.isalnum() else "_" for ch in name.lower()).strip("_") or "unitvector"
     return Response(

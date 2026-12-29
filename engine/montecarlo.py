@@ -143,10 +143,21 @@ def run_monte_carlo(
     survival_18m_pct = float(np.mean(cash_zero_month > m18) * 100.0)
     in_ten_18m = int(round(survival_18m_pct / 10.0))
     in_ten_horizon = int(round(survival_prob_pct / 10.0))
-    plain_english_survival = (
-        f"In {in_ten_18m} of 10 futures you survive {m18} months without running out of cash "
-        f"({in_ten_horizon} of 10 futures over {horizon} months)."
+    is_status_quo = (
+        levers.price_lift_pct <= 0.0
+        and levers.overage_threshold_pct >= 99.9
+        and levers.cogs_reduction_pct <= 0.0
     )
+    if is_status_quo:
+        plain_english_survival = (
+            f"If nothing changes (status quo): in {in_ten_18m} of 10 futures you survive {m18} months "
+            f"({in_ten_horizon} of 10 over {horizon}m). Apply the recommended P60 cap to fix runway."
+        )
+    else:
+        plain_english_survival = (
+            f"With your simulated plan: in {in_ten_18m} of 10 futures you survive {m18} months without running out of cash "
+            f"({in_ten_horizon} of 10 futures over {horizon} months)."
+        )
     if np.median(cash_zero_month) > horizon:
         median_runway_label = f">{horizon}m (Solvent)"
         median_runway_months = float(horizon + 6)
@@ -155,7 +166,7 @@ def run_monte_carlo(
         median_runway_label = f"{r_m:.1f} mo"
         median_runway_months = r_m
 
-    # Implied Enterprise Value at Month 12 (or horizon)
+    # Implied Enterprise Value at Month 24 horizon + transparent multiple vs Current & 24m ARR
     end_arr_pcts = np.percentile(arr_paths[:, -1], [10, 50, 90])
     mult_p10 = valuation_multiple(float(np.percentile(arr_growth_pct, 10)), summary["blended_gm_pct"], nrr_pct - 6.0)
     mult_p50 = valuation_multiple(median_growth_pct, summary["blended_gm_pct"], nrr_pct)
@@ -164,6 +175,7 @@ def run_monte_carlo(
     ev_p10 = float(end_arr_pcts[0] * mult_p10)
     ev_p50 = float(end_arr_pcts[1] * mult_p50)
     ev_p90 = float(end_arr_pcts[2] * mult_p90)
+    current_arr_mult_p50 = ev_p50 / max(arr0, 1.0)
 
     return {
         "horizon_months": horizon,
@@ -188,6 +200,7 @@ def run_monte_carlo(
             "nrr_pct": round(float(nrr_pct), 1),
             "burn_multiple": round(float(burn_multiple), 2),
             "implied_multiple_p50": round(mult_p50, 2),
+            "implied_current_multiple_p50": round(current_arr_mult_p50, 2),
             "implied_ev_p10": round(ev_p10, 2),
             "implied_ev_p50": round(ev_p50, 2),
             "implied_ev_p90": round(ev_p90, 2),
@@ -205,7 +218,7 @@ def compute_sensitivity_tornado(
     base_ev = base_mc["kpis"]["implied_ev_p50"]
 
     interventions = [
-        ("Cap Heavy AI Usage (P85)", {"overage_threshold_pct": min(levers.overage_threshold_pct, 85.0)}),
+        ("Cap Heavy AI Usage (P60)", {"overage_threshold_pct": min(levers.overage_threshold_pct, 60.0)}),
         ("Raise Base Prices (±12%)", {"price_lift_pct": levers.price_lift_pct + 12.0}, {"price_lift_pct": levers.price_lift_pct - 12.0}),
         ("Cut LLM & GPU Costs (±15%)", {"cogs_reduction_pct": levers.cogs_reduction_pct + 15.0}, {"cogs_reduction_pct": levers.cogs_reduction_pct - 15.0}),
         ("Keep More Customers (±25%)", {"churn_reduction_pct": levers.churn_reduction_pct + 25.0}, {"churn_reduction_pct": levers.churn_reduction_pct - 25.0}),

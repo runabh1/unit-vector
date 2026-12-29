@@ -120,7 +120,7 @@
         <div class="loop-steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           <div class="loop-step"><div class="step-num">01 · BLEED</div><strong>Flag Negative Margin</strong><span>Sort accounts where COGS &gt; MRR</span></div>
           <div class="loop-step"><div class="step-num">02 · CAUSE</div><strong>Split LLM / GPU / Support</strong><span>Open drawer per toxic customer</span></div>
-          <div class="loop-step"><div class="step-num">03 · FIX</div><strong>Simulate Pareto Caps</strong><span>Tune price, P85 cap &amp; elasticity</span></div>
+          <div class="loop-step"><div class="step-num">03 · FIX</div><strong>Simulate Pareto Caps</strong><span>Tune price, P60 cap &amp; elasticity</span></div>
           <div class="loop-step"><div class="step-num">04 · PROOF</div><strong>4,000 Paths + Board PDF</strong><span>Export 2-page investor memo</span></div>
         </div>
       </div>
@@ -169,8 +169,8 @@
       <article class="panel-card">
         <h3>HONEST TRACTION &amp; STAGE</h3>
         <h2>Working Prototype · Seeking First Design Partners</h2>
-        <p>
-          Zero fake customer logos or fabricated revenue. Live aggregate usage stored in SQLite (excluding automated tests where isolated):
+        <p id="tractionStorageNote">
+          Zero fake customer logos or fabricated revenue. Live counts below reflect container activity:
         </p>
         <div class="stat-row">
           <div class="stat-tile"><span>Page Views</span><strong id="stViews">--</strong></div>
@@ -275,6 +275,12 @@
           document.getElementById("stAudits").textContent = st.sample_audits_run ?? 0;
           document.getElementById("stPdfs").textContent = st.pdf_exports ?? 0;
           document.getElementById("stWaitlist").textContent = st.waitlist_signups ?? 0;
+          const noteEl = document.getElementById("tractionStorageNote");
+          if (noteEl) {
+            noteEl.textContent = st.persistent
+              ? "Zero fake logos or revenue. Live persistent counters stored in Upstash Redis:"
+              : "Zero fake logos or revenue. Counters since last container boot (ephemeral SQLite resets on Render free sleep unless Upstash Redis is configured):";
+          }
         }
       } catch (_) {}
     }
@@ -298,7 +304,7 @@
               new_logos_monthly: lv.new_logos_monthly,
               price_elasticity: lv.price_elasticity,
               overage_capture_rate: 0.70,
-              n_simulations: 1200
+              n_simulations: 4000
             }
           })
         });

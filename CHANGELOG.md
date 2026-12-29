@@ -3,7 +3,12 @@
 All notable changes for transforming **UnitVector** into an investor-grade AI-SaaS margin forensics prototype.
 
 ## Post-Launch Polish — Cross-Page Consistency & Caching Fixes
-- Aligned `"Margin Today -> After Fix"` (`38.7% -> 60.0%` on `apex_ai` sample) across `/`, `/app`, and `/pitch` by standardizing `overage_capture_rate` (`0.70`, matching the `0.05` slider step) in `engine/models.py`, `static/index.html`, `static/app.js`, `static/landing.js`, and `static/pitch.html`, and adding an `INR / USD` toggle to `/pitch`.
+- Unified USD-to-INR conversion across all datasets, pricing tiers, and templates (`INR_SCALE = 83.0` instead of mixing `36.0` and `80.0`).
+- Unified 4,000-path Monte Carlo simulation count across `/`, `/app`, `/pitch`, and `/api/export-pdf` (`engine/montecarlo.py`, `app.py`, `static/landing.js`, `static/pitch.html`), and exposed both `implied_current_multiple_p50` (Active ARR multiple) and `implied_multiple_p50` (Yr-2 ARR multiple) so EV multiples are transparent everywhere.
+- Aligned all overage cap references cleanly on **`P60`** (matching the Pareto-optimal `+16% / P60 Cap` recommendation) across `engine/montecarlo.py`, `app.py`, `static/index.html`, `static/app.js`, `static/pitch.html`, `static/pricing.html`, and `README.md`.
+- Added clear status-quo context (*"If nothing changes (status quo): ... Apply the recommended P60 cap to fix runway"*) in `engine/montecarlo.py`.
+- Added optional persistent Upstash Redis REST support in `engine/store.py` (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`) and surfaced `persistent` status honestly on `/` and `/pitch` so ephemeral container restarts never silently masquerade as lifetime totals.
+- Kept `#coldSplash` visible on `/` and `/app` until initial API predictions finish resolving, eliminating `"--"` placeholder flashes.
 - Removed the silent `100`-row cap in the Whale Bleed table (`static/app.js` / `static/index.html`) so all `200` accounts render directly with a live `Showing 200 of 200 accounts` counter badge.
 - Added explicit `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` headers on `/api/stats` and `/api/waitlist/count` in `app.py` plus `{ cache: "no-store" }` cache-busted fetches on `/` and `/pitch`, and logged `sample_audit_run` consistently on initial sample `/app` loads.
 

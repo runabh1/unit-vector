@@ -1,16 +1,49 @@
-"""Privacy-friendly aggregate analytics and design-partner waitlist SQLite store."""
+"""Privacy-friendly aggregate analytics and design-partner waitlist store.
+
+Uses Upstash Redis REST API automatically when UPSTASH_REDIS_REST_URL and
+UPSTASH_REDIS_REST_TOKEN are configured (persistent across Render free sleeps),
+and falls back to local SQLite (ephemeral on Render free tier) otherwise.
+"""
 
 from __future__ import annotations
 
+import json
 import os
 import smtplib
 import sqlite3
+import urllib.request
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
 DB_PATH = Path(os.environ.get("UNITVECTOR_DB_PATH", Path(__file__).resolve().parent.parent / "data" / "unitvector.db"))
+
+
+def _upstash_creds() -> tuple[str, str]:
+    url = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
+    token = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+    return url, token
+
+
+def _upstash_pipeline(commands: list[list[Any]]) -> list[Any] | None:
+    url, token = _upstash_creds()
+    if not (url and token):
+        return None
+    req = urllib.request.Request(
+        f"{url}/pipeline",
+        data=json.dumps(commands).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
 
 
 def _connect() -> sqlite3.Connection:
@@ -59,16 +92,38 @@ def record_event(event_name: str, page: str = "/") -> dict[str, Any]:
     }
     clean_event = event_name if event_name in allowed else "page_view"
     clean_page = (page or "/")[:64]
+
+    if _upstash_pipeline([["HINCRBY", "uv:events", clean_event, 1]]) is not None:
+        return {"recorded": True, "event": clean_event, "storage_mode": "upstash_redis"}
+
     with _connect() as conn:
         conn.execute(
             "INSERT INTO analytics_events (event_name, page, created_at) VALUES (?, ?, ?)",
             (clean_event, clean_page, _utc_now()),
         )
         conn.commit()
-    return {"recorded": True, "event": clean_event}
+    return {"recorded": True, "event": clean_event, "storage_mode": "ephemeral_sqlite"}
 
 
-def get_stats() -> dict[str, int]:
+def get_stats() -> dict[str, Any]:
+    res = _upstash_pipeline([["HGETALL", "uv:events"], ["LLEN", "uv:waitlist"]])
+    if res is not None and len(res) == 2:
+        raw_pairs = res[0].get("result") or []
+        counts: dict[str, int] = {}
+        for i in range(0, len(raw_pairs) - 1, 2):
+            counts[str(raw_pairs[i])] = int(raw_pairs[i + 1])
+        wl_count = int(res[1].get("result") or 0)
+        return {
+            "page_views": counts.get("page_view", 0),
+            "sample_audits_run": counts.get("sample_audit_run", 0),
+            "tours_completed": counts.get("tour_completed", 0),
+            "csv_uploads": counts.get("csv_uploaded", 0),
+            "pdf_exports": counts.get("pdf_exported", 0),
+            "waitlist_signups": wl_count,
+            "persistent": True,
+            "storage_mode": "upstash_redis",
+        }
+
     with _connect() as conn:
         rows = conn.execute(
             "SELECT event_name, COUNT(*) AS cnt FROM analytics_events GROUP BY event_name"
@@ -83,6 +138,8 @@ def get_stats() -> dict[str, int]:
         "csv_uploads": counts.get("csv_uploaded", 0),
         "pdf_exports": counts.get("pdf_exported", 0),
         "waitlist_signups": wl_count,
+        "persistent": False,
+        "storage_mode": "ephemeral_sqlite",
     }
 
 
@@ -131,26 +188,44 @@ def save_waitlist_lead(
         "company": company.strip()[:160],
         "arr_band": arr_band.strip()[:64],
         "use_case": use_case.strip()[:500],
+        "created_at": _utc_now(),
     }
-    with _connect() as conn:
-        cur = conn.execute(
-            """
-            INSERT INTO waitlist_leads (name, email, company, arr_band, use_case, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (clean["name"], clean["email"], clean["company"], clean["arr_band"], clean["use_case"], _utc_now()),
-        )
-        lead_id = int(cur.lastrowid)
-        conn.commit()
+
+    up_res = _upstash_pipeline([["RPUSH", "uv:waitlist", json.dumps(clean)]])
+    if up_res is not None:
+        lead_id = int(up_res[0].get("result") or 1)
+        storage_mode = "upstash_redis"
+    else:
+        with _connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO waitlist_leads (name, email, company, arr_band, use_case, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (clean["name"], clean["email"], clean["company"], clean["arr_band"], clean["use_case"], clean["created_at"]),
+            )
+            lead_id = int(cur.lastrowid)
+            conn.commit()
+        storage_mode = "ephemeral_sqlite"
+
     record_event("waitlist_joined", "/pitch")
     email_sent = _try_send_smtp_notification(clean)
     return {
         "id": lead_id,
         "stored": True,
+        "storage_mode": storage_mode,
         "email_sent": email_sent,
         "note": (
-            "Saved and email notification sent."
-            if email_sent
-            else "Saved to SQLite database (configure SMTP_HOST/SMTP_USER/SMTP_PASS/NOTIFY_EMAIL for instant email alerts)."
+            "Saved persistently and email notification sent."
+            if email_sent and storage_mode == "upstash_redis"
+            else (
+                "Saved and email notification sent."
+                if email_sent
+                else (
+                    "Saved persistently in Upstash Redis."
+                    if storage_mode == "upstash_redis"
+                    else "Saved to local SQLite (ephemeral on Render free sleep unless Upstash Redis or SMTP env vars are configured)."
+                )
+            )
         ),
     }

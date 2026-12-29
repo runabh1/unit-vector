@@ -23,8 +23,10 @@ from engine.montecarlo import compute_sensitivity_tornado, run_monte_carlo
 
 @pytest.fixture(autouse=True)
 def _isolate_sqlite_db(tmp_path, monkeypatch):
-    """Keep test runs isolated from the local SQLite database file."""
+    """Keep test runs isolated from the local SQLite database file and external Upstash."""
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "test_unitvector.db")
+    monkeypatch.delenv("UPSTASH_REDIS_REST_URL", raising=False)
+    monkeypatch.delenv("UPSTASH_REDIS_REST_TOKEN", raising=False)
 
 
 client = TestClient(app)
@@ -270,10 +272,19 @@ def test_end_to_end_sample_audit_walkthrough() -> None:
     assert len(body["forensics"]["accounts"]) == 200
     assert body["forensics"]["summary"]["baseline_gm_pct"] == 38.7
     assert body["pareto"]["recommended"]["blended_gm_pct"] == 60.0
+    assert body["pareto"]["recommended"]["overage_threshold_pct"] == 60
+    assert body["montecarlo"]["kpis"]["implied_current_multiple_p50"] > body["montecarlo"]["kpis"]["implied_multiple_p50"]
     assert body["annualized_savings"] >= 0.0
     assert len(body["elasticity_sensitivity"]) == 3
     assert "Recommends" in body["pareto"]["why_recommended"]
     assert "of 10 futures" in body["montecarlo"]["kpis"]["plain_english_survival"]
+
+    # Verify status-quo plain-English framing includes "If nothing changes"
+    sq = client.post(
+        "/api/analyze",
+        json={"preset_id": "apex_ai", "currency": "USD", "levers": {**apex["defaults"], "n_simulations": 4000}},
+    ).json()
+    assert "If nothing changes" in sq["montecarlo"]["kpis"]["plain_english_survival"]
 
     stress = client.post("/api/stress-test", json={"preset_id": "apex_ai", "currency": "USD", "levers": apex["defaults"]})
     assert stress.status_code == 200

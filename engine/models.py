@@ -31,8 +31,8 @@ class SimulationLevers(BaseModel):
     expansion_lift_pp: float = Field(0.0, ge=-10.0, le=20.0, description="Net expansion rate shift (percentage points/yr)")
 
     # Balance Sheet & Capital levers
-    starting_cash: float = Field(25000000.0, ge=0.0, description="Starting cash balance in base units (INR or USD)")
-    fixed_opex_monthly: float = Field(3200000.0, ge=0.0, description="Monthly fixed R&D + G&A OpEx")
+    starting_cash: float = Field(76360000.0, ge=0.0, description="Starting cash balance in base units (INR or USD)")
+    fixed_opex_monthly: float = Field(16185000.0, ge=0.0, description="Monthly fixed R&D + G&A OpEx")
     new_logos_monthly: int = Field(14, ge=0, le=500, description="Expected new logos added per month")
 
     # Stochastic Macro Regime

@@ -24,14 +24,12 @@
       try {
         const res = await fetch("/api/ping");
         if (res.ok) {
-          if (splash) splash.classList.add("hidden");
           return true;
         }
       } catch (_e) {}
       if (coldMsg) coldMsg.textContent = `Waking backend server (attempt ${attempt}/15)...`;
       await new Promise((r) => setTimeout(r, 1200));
     }
-    if (splash) splash.classList.add("hidden");
     return false;
   }
 
@@ -54,7 +52,7 @@
             new_logos_monthly: d.new_logos_monthly,
             price_elasticity: d.price_elasticity,
             overage_capture_rate: 0.70,
-            n_simulations: 1200,
+            n_simulations: 4000,
           },
         }),
       });
@@ -81,8 +79,9 @@
       });
       const res = await fetch(`/api/stats?t=${Date.now()}`, { cache: "no-store" });
       const stats = await res.json();
+      const modeTag = stats.persistent ? "all-time" : "session boot · ephemeral free host";
       document.getElementById("liveAuditCounter").textContent =
-        `Sample audits run: ${stats.sample_audits_run} · Waitlist: ${stats.waitlist_signups}`;
+        `Sample audits run (${modeTag}): ${stats.sample_audits_run} · Waitlist: ${stats.waitlist_signups}`;
     } catch (_e) {}
   }
 
@@ -102,7 +101,8 @@
 
   (async function init() {
     await waitForBackend();
-    loadSamplePreview();
-    loadRealStats();
+    if (coldMsg) coldMsg.textContent = "Computing 200-account AI-SaaS sample audit...";
+    await Promise.all([loadSamplePreview(), loadRealStats()]);
+    if (splash) splash.classList.add("hidden");
   })();
 })();

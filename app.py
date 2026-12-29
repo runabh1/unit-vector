@@ -86,7 +86,7 @@ def _build_diligence_flags(
         flags.append({
             "severity": "critical" if bleed_pct >= 3.0 else "warning",
             "title": f"{s['toxic_count']} Negative-Margin 'Whale Bleed' Accounts",
-            "detail": f"Power users consume more variable COGS than subscription revenue ({bleed_pct}% ARR drag). Enforce P85 usage overage tiers.",
+            "detail": f"Power users consume more variable COGS than subscription revenue ({bleed_pct}% ARR drag). Enforce P60 usage overage tiers.",
         })
 
     if s["blended_gm_pct"] < 65.0:
@@ -181,7 +181,7 @@ async def get_presets(currency: CurrencyMode = "INR") -> dict[str, Any]:
 @app.get("/api/sample-csv/{preset_id}")
 async def download_sample_csv(preset_id: str, currency: CurrencyMode = "INR") -> Response:
     if preset_id == "minimal":
-        scale = 36.0 if currency == "INR" else 1.0
+        scale = 83.0 if currency == "INR" else 1.0
         sample_rows = [
             {"Customer": "Acme AI Labs (Sample)", "Monthly_Revenue": round(1200 * scale, 2), "Usage_Units": 950000},
             {"Customer": "Nova Commerce (Sample)", "Monthly_Revenue": round(2800 * scale, 2), "Usage_Units": 210000},
@@ -490,7 +490,7 @@ async def stress_test(req: StressTestRequest) -> dict[str, Any]:
 async def export_pdf(req: AnalyzeRequest) -> Response:
     accounts, name = _resolve_accounts(req.preset_id, req.currency, req.custom_rows, req.dataset_name)
     forensics = apply_levers_to_accounts(accounts, req.levers)
-    mc = run_monte_carlo(forensics, req.levers, n_sims_override=2000)
+    mc = run_monte_carlo(forensics, req.levers)
     pareto = compute_pareto_pricing_frontier(accounts, req.levers)
     tornado = compute_sensitivity_tornado(accounts, req.levers)
     flags = _build_diligence_flags(forensics, mc, req.data_quality)

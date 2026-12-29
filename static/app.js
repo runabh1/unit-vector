@@ -94,14 +94,12 @@ async function waitForBackend() {
     try {
       const res = await fetch("/api/ping");
       if (res.ok) {
-        if (splash) splash.classList.add("hidden");
         return true;
       }
     } catch (_e) {}
     if (coldMsg) coldMsg.textContent = `Waking Render backend (attempt ${i}/15)...`;
     await new Promise((r) => setTimeout(r, 1200));
   }
-  if (splash) splash.classList.add("hidden");
   return false;
 }
 
@@ -313,7 +311,7 @@ function renderKPIs() {
   $("kpiArrSub").textContent = `Recommended fix: ${rec.label || "N/A"}`;
 
   $("kpiSurvival").textContent = `${k.survival_probability_pct.toFixed(0)}% · ${fmtMoney(k.implied_ev_p50)}`;
-  $("kpiEvSub").textContent = `${k.implied_multiple_p50}x EV/ARR · Rule of 40: ${k.rule_of_40.toFixed(0)}%`;
+  $("kpiEvSub").textContent = `${k.implied_current_multiple_p50}x Active ARR (${k.implied_multiple_p50}x Yr-2) · Rule of 40: ${k.rule_of_40.toFixed(0)}%`;
 
   $("plainEnglishBanner").textContent = `${k.plain_english_survival} (Runway: ${k.median_runway_label} · Burn Multiple: ${k.burn_multiple}x)`;
 }
@@ -688,7 +686,7 @@ function openAccountDrawer(acct) {
   let advice = "";
   if (acct.contrib_margin < 0) {
     const gap = Math.abs(acct.contrib_margin) + acct.mrr_eff * 0.35;
-    advice = `<strong>Toxic Bleeder:</strong> Serving this account costs <strong>${fmtMoney(acct.cogs_eff)}/mo</strong> (LLM ${fmtMoney(llm)} + GPU ${fmtMoney(gpu)} + Support ${fmtMoney(sup)}) vs. <strong>${fmtMoney(acct.mrr_eff)}/mo</strong> MRR. Adding a P85/P60 overage fee of ~<strong>${fmtMoney(gap)}/mo</strong> restores ~35%+ gross margin.`;
+    advice = `<strong>Toxic Bleeder:</strong> Serving this account costs <strong>${fmtMoney(acct.cogs_eff)}/mo</strong> (LLM ${fmtMoney(llm)} + GPU ${fmtMoney(gpu)} + Support ${fmtMoney(sup)}) vs. <strong>${fmtMoney(acct.mrr_eff)}/mo</strong> MRR. Adding a P60 overage fee of ~<strong>${fmtMoney(gap)}/mo</strong> restores ~35%+ gross margin.`;
   } else if (acct.margin_pct < 40) {
     advice = `<strong>Margin-Squeezed Account:</strong> Margin is positive (${acct.margin_pct.toFixed(1)}%) but below the 40% institutional floor due to heavy LLM/GPU inference. Apply metered overages above included usage.`;
   } else {
@@ -1407,7 +1405,7 @@ function bindEvents() {
       `• Margin Today vs Fix: ${s.baseline_gm_pct}% -> ${rec.blended_gm_pct || s.blended_gm_pct}%`,
       `• Annualised Savings: ${fmtMoney(d.annualized_savings)}/yr`,
       `• Runway: ${k.plain_english_survival}`,
-      `• Implied EV (P50): ${fmtMoney(k.implied_ev_p50)} (${k.implied_multiple_p50}x EV/ARR)`,
+      `• Implied 24m Fwd EV (P50): ${fmtMoney(k.implied_ev_p50)} (${k.implied_current_multiple_p50}x Active ARR / ${k.implied_multiple_p50}x Yr-2)`,
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
@@ -1521,11 +1519,11 @@ function bindEvents() {
   $("closeAccountBtn").addEventListener("click", closeAccountDrawer);
   $("drawerBackdrop").addEventListener("click", closeAccountDrawer);
   $("acctModalApplyCapBtn").addEventListener("click", () => {
-    $("overageCap").value = 85;
+    $("overageCap").value = 60;
     updateSliderReadouts();
     closeAccountDrawer();
     runAnalysis();
-    showToast("Simulated P85 Usage Cap");
+    showToast("Simulated P60 Usage Cap");
   });
 
   // Guided Tour
@@ -1594,7 +1592,9 @@ setInterval(() => {
     }
   }
 
+  if ($("coldMsg")) $("coldMsg").textContent = "Computing 4,000 Monte Carlo simulations...";
   await fetchPresets(!state.customRows);
   await runAnalysis();
+  if ($("coldSplash")) $("coldSplash").classList.add("hidden");
   if (wantTour) showTourStep(0);
 })();

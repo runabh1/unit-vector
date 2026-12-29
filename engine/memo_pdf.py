@@ -80,7 +80,7 @@ def build_executive_memo_pdf(
         ("Negative-Margin Accounts", f"{s['toxic_count']} / {s['account_count']}", f"COGS > MRR (LLM/GPU/Support)"),
         ("Margin Today vs Fix", f"{s['baseline_gm_pct']}% -> {rec.get('blended_gm_pct', s['blended_gm_pct'])}%", f"Current Active: {s['blended_gm_pct']}% GM"),
         ("Annualised Savings Lift", _fmt_money(annual_savings, currency), f"Bleed cut + optimal pricing uplift"),
-        ("24m Survival & EV (P50)", f"{mc['survival_probability_pct']}% | {_fmt_money(mc['implied_ev_p50'], currency)}", f"{mc['implied_multiple_p50']}x EV/ARR · {mc['median_runway_label']}"),
+        ("24m Survival & Fwd EV (P50)", f"{mc['survival_probability_pct']}% | {_fmt_money(mc['implied_ev_p50'], currency)}", f"{mc.get('implied_current_multiple_p50', mc['implied_multiple_p50'])}x Active ARR ({mc['implied_multiple_p50']}x Yr-2)"),
         ("COGS Split (LLM/GPU/Sup)", f"{_fmt_money(s.get('total_cogs_llm', 0), currency)}", f"GPU {_fmt_money(s.get('total_cogs_gpu', 0), currency)} · Sup {_fmt_money(s.get('total_cogs_support', 0), currency)}"),
     ]
 
@@ -179,7 +179,7 @@ def build_executive_memo_pdf(
     rec_text = (
         f"Recommended Fix: {rec.get('label', 'N/A')} -> Lifts Blended Gross Margin to "
         f"{rec.get('blended_gm_pct', s['blended_gm_pct'])}% and 24m Implied EV to "
-        f"{_fmt_money(rec.get('implied_ev', mc['implied_ev_p50']), currency)} ({rec.get('implied_multiple', mc['implied_multiple_p50'])}x EV/ARR). "
+        f"{_fmt_money(rec.get('implied_ev', mc['implied_ev_p50']), currency)} ({rec.get('implied_multiple', mc['implied_multiple_p50'])}x Yr-2 Fwd ARR). "
         f"Monte Carlo Summary: {plain_surv} Concentration Gini: {s['gini_concentration']} (Top-5 share: {s['top5_revenue_share_pct']}%)."
     )
     pdf.multi_cell(182, 4.8, _safe_ascii(rec_text))

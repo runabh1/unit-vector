@@ -9,7 +9,7 @@ import pandas as pd
 
 from engine.models import ColumnMapping, CurrencyMode
 
-INR_SCALE = 36.0  # Realistic localized INR SaaS scale vs USD (~₹4-15 Cr ARR vs $1-4M ARR)
+INR_SCALE = 83.0  # Real USD/INR FX benchmark (~₹83 per $1) across UI, ledger, and pricing
 
 PRESET_CATALOG = {
     "apex_ai": {

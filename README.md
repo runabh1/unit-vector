@@ -38,7 +38,7 @@ flowchart LR
 ### Privacy & Zero-Egress Design
 - **In-memory processing:** Uploaded billing CSV/Excel files are normalized in FastAPI RAM and never stored in server databases or sent to external LLM APIs.
 - **Single-session browser cache:** Custom uploads are optionally cached in your own browser `localStorage` (`unitvector_custom_ledger_v1`) and can be wiped anytime on `/privacy` via **Delete My Data**.
-- **Explicit persistence only:** SQLite (`data/unitvector.db`, gitignored) stores only anonymous aggregate product counters (`/api/events`) and explicit design-partner waitlist submissions (`/api/waitlist`).
+- **Explicit persistence only:** SQLite (`data/unitvector.db`, gitignored) stores anonymous aggregate product counters (`/api/events`) and explicit design-partner waitlist submissions (`/api/waitlist`). On ephemeral hosts like Render free tier, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for persistent cross-sleep storage; otherwise counters honestly report per-container session counts.
 
 ---
 
@@ -77,7 +77,7 @@ python -m pytest tests/test_unitvector.py -v
 - **Live Today (Prototype):**
   - 200-account synthetic AI-SaaS dataset (`Sample Data`) + guided 4-step walkthrough
   - Account-level COGS split (`LLM + GPU + Support`), sortable Whale Bleed table, slide-over drawer
-  - Pricing & P85 usage-cap simulator with editable elasticity sensitivity range & 27-point Pareto frontier
+  - Pricing & P60 usage-cap simulator with editable elasticity sensitivity range & 27-point Pareto frontier
   - 4,000-path Monte Carlo cash runway simulation with plain-English survival summary & tornado chart
   - Stripe/Razorpay/Minimal CSV templates, 2-step column mapper, and 2-page PDF board memo export
 - **Early Access / Next Milestones:**

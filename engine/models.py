@@ -71,3 +71,16 @@ class ColumnMapping(BaseModel):
     usage_units: Optional[str] = None
     tenure_months: Optional[str] = None
     churned: Optional[str] = None
+
+
+class WaitlistRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=160)
+    company: str = Field(..., min_length=1, max_length=160)
+    arr_band: str = Field("Pre-Seed / <$500K ARR", max_length=64)
+    use_case: str = Field("Margin audit on sample/custom ledger", max_length=500)
+
+
+class AnalyticsEventRequest(BaseModel):
+    event_name: str = Field(..., max_length=64)
+    page: str = Field("/", max_length=64)

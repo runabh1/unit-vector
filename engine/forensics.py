@@ -67,7 +67,14 @@ def apply_levers_to_accounts(
         overage_fee = np.zeros(n, dtype=float)
 
     mrr_eff = mrr_base * (1.0 + levers.price_lift_pct / 100.0) + overage_fee
-    cogs_eff = cogs_base * (1.0 - levers.cogs_reduction_pct / 100.0)
+    cogs_scale = 1.0 - levers.cogs_reduction_pct / 100.0
+    cogs_eff = cogs_base * cogs_scale
+    cogs_llm_base = np.array([float(a.get("cogs_llm", a["cogs"] * 0.55)) for a in accounts], dtype=float)
+    cogs_gpu_base = np.array([float(a.get("cogs_gpu", a["cogs"] * 0.30)) for a in accounts], dtype=float)
+    cogs_sup_base = np.array([float(a.get("cogs_support", a["cogs"] * 0.15)) for a in accounts], dtype=float)
+    cogs_llm_eff = cogs_llm_base * cogs_scale
+    cogs_gpu_eff = cogs_gpu_base * cogs_scale
+    cogs_sup_eff = cogs_sup_base * cogs_scale
     cac_eff = cac_base * (1.0 - levers.cac_reduction_pct / 100.0)
 
     # Effective price hike % per account drives elasticity-based churn adjustment
@@ -118,6 +125,9 @@ def apply_levers_to_accounts(
             **a,
             "mrr_eff": round(float(mrr_eff[i]), 2),
             "cogs_eff": round(float(cogs_eff[i]), 2),
+            "cogs_llm_eff": round(float(cogs_llm_eff[i]), 2),
+            "cogs_gpu_eff": round(float(cogs_gpu_eff[i]), 2),
+            "cogs_support_eff": round(float(cogs_sup_eff[i]), 2),
             "cac_eff": round(float(cac_eff[i]), 2),
             "overage_fee": round(float(overage_fee[i]), 2),
             "contrib_margin": round(float(contrib_margin[i]), 2),
@@ -198,12 +208,17 @@ def apply_levers_to_accounts(
             "total_mrr": round(total_mrr, 2),
             "total_arr": round(total_mrr * 12.0, 2),
             "total_cogs": round(total_cogs, 2),
+            "total_cogs_llm": round(float(np.sum(cogs_llm_eff)), 2),
+            "total_cogs_gpu": round(float(np.sum(cogs_gpu_eff)), 2),
+            "total_cogs_support": round(float(np.sum(cogs_sup_eff)), 2),
             "monthly_gross_profit": round(total_gp, 2),
             "blended_gm_pct": round(blended_gm_pct, 1),
             "baseline_arr": round(base_mrr_sum * 12.0, 2),
             "baseline_gm_pct": round(base_gm_pct, 1),
             "toxic_count": toxic_count,
+            "baseline_toxic_count": int(np.sum(base_toxic_mask)),
             "monthly_bleed": round(monthly_bleed, 2),
+            "baseline_monthly_bleed": round(base_monthly_bleed, 2),
             "annual_bleed": round(monthly_bleed * 12.0, 2),
             "baseline_annual_bleed": round(base_monthly_bleed * 12.0, 2),
             "usage_cap_threshold": round(usage_cap, 1),

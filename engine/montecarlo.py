@@ -139,6 +139,14 @@ def run_monte_carlo(
 
     # Survival & Runway
     survival_prob_pct = float(np.mean(~ever_bankrupt) * 100.0)
+    m18 = min(18, horizon)
+    survival_18m_pct = float(np.mean(cash_zero_month > m18) * 100.0)
+    in_ten_18m = int(round(survival_18m_pct / 10.0))
+    in_ten_horizon = int(round(survival_prob_pct / 10.0))
+    plain_english_survival = (
+        f"In {in_ten_18m} of 10 futures you survive {m18} months without running out of cash "
+        f"({in_ten_horizon} of 10 futures over {horizon} months)."
+    )
     if np.median(cash_zero_month) > horizon:
         median_runway_label = f">{horizon}m (Solvent)"
         median_runway_months = float(horizon + 6)
@@ -170,6 +178,8 @@ def run_monte_carlo(
             "ending_arr_p90": round(float(end_arr_pcts[2]), 2),
             "ending_cash_p50": round(float(cash_stats["p50"][-1]), 2),
             "survival_probability_pct": round(survival_prob_pct, 1),
+            "survival_18m_pct": round(survival_18m_pct, 1),
+            "plain_english_survival": plain_english_survival,
             "median_runway_label": median_runway_label,
             "median_runway_months": round(median_runway_months, 1),
             "median_arr_growth_pct": round(median_growth_pct, 1),
@@ -195,12 +205,12 @@ def compute_sensitivity_tornado(
     base_ev = base_mc["kpis"]["implied_ev_p50"]
 
     interventions = [
-        ("Usage Overage Cap (P85)", {"overage_threshold_pct": min(levers.overage_threshold_pct, 85.0)}),
-        ("Pricing Tier Lift (±12%)", {"price_lift_pct": levers.price_lift_pct + 12.0}, {"price_lift_pct": levers.price_lift_pct - 12.0}),
-        ("LLM / Cloud COGS (±15%)", {"cogs_reduction_pct": levers.cogs_reduction_pct + 15.0}, {"cogs_reduction_pct": levers.cogs_reduction_pct - 15.0}),
-        ("Logo Churn Control (±25%)", {"churn_reduction_pct": levers.churn_reduction_pct + 25.0}, {"churn_reduction_pct": levers.churn_reduction_pct - 25.0}),
-        ("Net Expansion (±6pp)", {"expansion_lift_pp": levers.expansion_lift_pp + 6.0}, {"expansion_lift_pp": levers.expansion_lift_pp - 6.0}),
-        ("Fixed OpEx Discipline (±15%)", {"fixed_opex_monthly": levers.fixed_opex_monthly * 0.85}, {"fixed_opex_monthly": levers.fixed_opex_monthly * 1.15}),
+        ("Cap Heavy AI Usage (P85)", {"overage_threshold_pct": min(levers.overage_threshold_pct, 85.0)}),
+        ("Raise Base Prices (±12%)", {"price_lift_pct": levers.price_lift_pct + 12.0}, {"price_lift_pct": levers.price_lift_pct - 12.0}),
+        ("Cut LLM & GPU Costs (±15%)", {"cogs_reduction_pct": levers.cogs_reduction_pct + 15.0}, {"cogs_reduction_pct": levers.cogs_reduction_pct - 15.0}),
+        ("Keep More Customers (±25%)", {"churn_reduction_pct": levers.churn_reduction_pct + 25.0}, {"churn_reduction_pct": levers.churn_reduction_pct - 25.0}),
+        ("Grow Existing Accounts (±6pp)", {"expansion_lift_pp": levers.expansion_lift_pp + 6.0}, {"expansion_lift_pp": levers.expansion_lift_pp - 6.0}),
+        ("Trim Fixed Overhead (±15%)", {"fixed_opex_monthly": levers.fixed_opex_monthly * 0.85}, {"fixed_opex_monthly": levers.fixed_opex_monthly * 1.15}),
     ]
 
     tornado = []

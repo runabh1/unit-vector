@@ -268,6 +268,8 @@ def test_end_to_end_sample_audit_walkthrough() -> None:
     body = analyze.json()
     assert body["is_sample_data"] is True
     assert len(body["forensics"]["accounts"]) == 200
+    assert body["forensics"]["summary"]["baseline_gm_pct"] == 38.7
+    assert body["pareto"]["recommended"]["blended_gm_pct"] == 60.0
     assert body["annualized_savings"] >= 0.0
     assert len(body["elasticity_sensitivity"]) == 3
     assert "Recommends" in body["pareto"]["why_recommended"]

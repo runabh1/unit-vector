@@ -53,7 +53,7 @@
             fixed_opex_monthly: d.fixed_opex_monthly,
             new_logos_monthly: d.new_logos_monthly,
             price_elasticity: d.price_elasticity,
-            overage_capture_rate: 0.72,
+            overage_capture_rate: 0.70,
             n_simulations: 1200,
           },
         }),

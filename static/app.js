@@ -164,7 +164,7 @@ function applyDefaultsToInputs(defaults) {
 function resetStrategicSliders() {
   $("priceLift").value = 0;
   $("overageCap").value = 100;
-  $("overageRate").value = 0.72;
+  $("overageRate").value = 0.70;
   $("cogsRed").value = 0;
   $("churnRed").value = 0;
   $("expansionLift").value = 0;

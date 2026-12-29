@@ -3,73 +3,104 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UnitVector — Enterprise Margin Forensics &amp; Valuation Intelligence</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='11' r='6' fill='%234338ca'/%3E%3Ccircle cx='21' cy='11' r='6' fill='%234f46e5'/%3E%3Ccircle cx='16' cy='21' r='6' fill='%236366f1'/%3E%3C/svg%3E" />
+  <title>UnitVector Workspace — Margin Forensics &amp; Pricing War-Room</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/theme.css" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="cream-canvas">
-    <div class="app-frame">
-      <!-- Slim Frosted Icon Dock + Creamy Strategy Rail -->
-      <aside class="sidebar">
-        <a href="/" class="sidebar-top" style="text-decoration:none;color:inherit" title="Back to Overview">
-          <div class="brand-mark-dots">
-            <span></span><span></span><span></span>
-          </div>
-          <div>
-            <div class="brand-name">UnitVector</div>
-            <div class="brand-sub">&larr; Back to Overview</div>
-          </div>
-        </a>
+  <!-- Cold-Start Splash Screen -->
+  <div class="cold-splash" id="coldSplash" role="status" aria-live="polite">
+    <div class="cold-box">
+      <div class="brand-badge" style="margin:0 auto 10px">UV</div>
+      <div style="font-weight:700;font-size:15px">Loading UnitVector Forensics&hellip;</div>
+      <div class="cold-bar-track"><div class="cold-bar-fill"></div></div>
+      <div style="font-size:12px;color:var(--text-muted)" id="coldMsg">Connecting to FastAPI engine (/api/ping)&hellip;</div>
+    </div>
+  </div>
 
-        <div class="levers-head">
-          <span class="section-cap">STRATEGY LEVERS</span>
-          <button type="button" id="resetLeversBtn" class="reset-link">Reset</button>
+  <div class="app-shell">
+    <!-- Left Compact Dark Sidebar -->
+    <aside class="sidebar" aria-label="Workspace navigation and pricing levers">
+      <a href="/" class="sidebar-brand" title="Back to Landing Page">
+        <span class="brand-badge">UV</span>
+        <div>
+          <div class="brand-title">UnitVector</div>
+          <div class="brand-sub">&larr; Back to Home</div>
+        </div>
+      </a>
+
+      <div class="session-pill" title="No account required; uploaded CSVs stay in-session only">
+        Single-Session Demo &middot; No Login
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-label="Analysis views">
+        <button type="button" class="nav-btn active" role="tab" aria-selected="true" data-tab="warroom">
+          01 &middot; Money &amp; Runway
+        </button>
+        <button type="button" class="nav-btn" role="tab" aria-selected="false" data-tab="forensics">
+          02 &middot; Whale Bleed <span class="count-pill" id="navToxicBadge">0</span>
+        </button>
+        <button type="button" class="nav-btn" role="tab" aria-selected="false" data-tab="pricing">
+          03 &middot; Pricing Fix Simulator
+        </button>
+        <button type="button" class="nav-btn" role="tab" aria-selected="false" data-tab="stress">
+          04 &middot; Stress-Test &amp; Audit
+        </button>
+      </nav>
+
+      <div class="lever-section">
+        <div class="lever-head">
+          <span>PRICING FIX LEVERS</span>
+          <button type="button" id="resetLeversBtn" class="text-link">Reset</button>
         </div>
 
-        <div class="lever-card">
-          <div class="lever-title">Pricing &amp; Overage Caps</div>
+        <div class="lever-box">
           <div class="slider-row">
-            <label for="priceLift" class="slider-meta"><span>Flat Tier Lift</span><strong id="valPriceLift">0%</strong></label>
+            <label for="priceLift" class="slider-meta"><span>Base Price Lift</span><strong id="valPriceLift">0%</strong></label>
             <input type="range" id="priceLift" min="-20" max="45" step="1" value="0" />
           </div>
           <div class="slider-row">
-            <label for="overageCap" class="slider-meta"><span>Usage Overage Cap</span><strong id="valOverageCap">Off (P100)</strong></label>
+            <label for="overageCap" class="slider-meta"><span>Included Usage Cap</span><strong id="valOverageCap">Off (P100)</strong></label>
             <input type="range" id="overageCap" min="50" max="100" step="5" value="100" />
           </div>
           <div class="slider-row">
-            <label for="elasticity" class="slider-meta"><span>Price Elasticity</span><strong id="valElasticity">0.35</strong></label>
-            <input type="range" id="elasticity" min="0" max="1.0" step="0.05" value="0.35" />
+            <label for="overageRate" class="slider-meta"><span>Overage Capture Rate</span><strong id="valOverageRate">0.72x</strong></label>
+            <input type="range" id="overageRate" min="0.20" max="1.40" step="0.05" value="0.72" />
+          </div>
+          <div class="slider-row">
+            <label for="elasticity" class="slider-meta"><span>Elasticity Assumption</span><strong id="valElasticity">0.35</strong></label>
+            <input type="range" id="elasticity" min="0" max="1.20" step="0.05" value="0.35" />
           </div>
         </div>
 
-        <div class="lever-card">
-          <div class="lever-title">Unit Cost &amp; Retention</div>
+        <div class="lever-box">
+          <div class="lever-subhead">COST &amp; RETENTION</div>
           <div class="slider-row">
-            <label for="cogsRed" class="slider-meta"><span>COGS / GPU Opt.</span><strong id="valCogsRed">0%</strong></label>
+            <label for="cogsRed" class="slider-meta"><span>LLM / GPU Optimization</span><strong id="valCogsRed">0%</strong></label>
             <input type="range" id="cogsRed" min="-20" max="45" step="1" value="0" />
           </div>
           <div class="slider-row">
-            <label for="cacRed" class="slider-meta"><span>CAC Efficiency</span><strong id="valCacRed">0%</strong></label>
-            <input type="range" id="cacRed" min="-25" max="45" step="1" value="0" />
-          </div>
-          <div class="slider-row">
-            <label for="churnRed" class="slider-meta"><span>Churn Mitigation</span><strong id="valChurnRed">0%</strong></label>
+            <label for="churnRed" class="slider-meta"><span>Churn Reduction</span><strong id="valChurnRed">0%</strong></label>
             <input type="range" id="churnRed" min="-30" max="45" step="1" value="0" />
           </div>
           <div class="slider-row">
             <label for="expansionLift" class="slider-meta"><span>Expansion Lift</span><strong id="valExpansion">+0pp</strong></label>
             <input type="range" id="expansionLift" min="-8" max="16" step="1" value="0" />
           </div>
+          <div class="slider-row" style="display:none">
+            <input type="range" id="cacRed" min="-25" max="45" step="1" value="0" />
+            <strong id="valCacRed">0%</strong>
+          </div>
         </div>
 
-        <div class="lever-card">
-          <div class="lever-title">Capital &amp; Macro</div>
-          <div class="input-pair">
+        <div class="lever-box">
+          <div class="lever-subhead">CAPITAL &amp; MACRO</div>
+          <div class="num-field">
             <label for="startingCash">Starting Cash (<span class="curr-unit">INR</span>)</label>
             <input type="number" id="startingCash" step="any" min="0" />
           </div>
-          <div class="input-pair">
+          <div class="num-field">
             <label for="fixedOpex">Monthly Fixed OpEx (<span class="curr-unit">INR</span>)</label>
             <input type="number" id="fixedOpex" step="any" min="0" />
           </div>
@@ -82,115 +113,102 @@
             <input type="range" id="macroVol" min="5" max="45" step="1" value="18" />
           </div>
         </div>
+      </div>
 
-        <div class="sidebar-footer">
-          <div class="sim-pill" id="simStatus">4,000 Monte Carlo paths ready</div>
-        </div>
-      </aside>
+      <div class="sidebar-links">
+        <a href="/pitch">Pitch</a> &middot;
+        <a href="/pricing">Pricing</a> &middot;
+        <a href="/privacy">Privacy</a>
+      </div>
+      <div class="sim-status-pill" id="simStatus">4,000 Monte Carlo paths ready</div>
+    </aside>
 
-      <!-- Main Creamy Workspace -->
-      <div class="main-column">
-        <!-- Top Greeting & Centered Pill Nav Bar -->
-        <header class="topbar">
-          <div class="greeting-block">
-            <h1 id="heroTitle">ApexAI Cloud</h1>
-            <p id="heroSubtitle">180 accounts analyzed &middot; 30 negative-margin whales flagged</p>
+    <!-- Main Workspace Column -->
+    <div class="main-col">
+      <!-- Dense Linear Topbar -->
+      <header class="workspace-topbar">
+        <div class="topbar-group">
+          <select id="presetSelect" class="top-select" aria-label="Select dataset"></select>
+          <button type="button" id="loadSampleBtn" class="btn btn-ghost btn-sm" title="Load 200-customer synthetic AI-SaaS dataset">
+            &#9654; Load Sample (200 accts)
+          </button>
+          <div class="segmented" id="currencyToggle" role="group" aria-label="Currency toggle">
+            <button type="button" data-currency="INR" class="active">&#8377; INR</button>
+            <button type="button" data-currency="USD">$ USD</button>
           </div>
-
-          <nav class="pill-nav" role="tablist" aria-label="Workspace views">
-            <button type="button" class="nav-pill active" data-tab="warroom">Analytics</button>
-            <button type="button" class="nav-pill" data-tab="forensics">
-              Whale Bleed <span class="pill-count" id="navToxicBadge">0</span>
-            </button>
-            <button type="button" class="nav-pill" data-tab="pricing">Pareto Pricing</button>
-            <button type="button" class="nav-pill" data-tab="stress">Stress-Test</button>
-          </nav>
-
-          <div class="topbar-actions">
-            <div class="dataset-select-wrap">
-              <select id="presetSelect" aria-label="Select company dataset"></select>
-            </div>
-            <div class="segmented" id="currencyToggle" role="group" aria-label="Currency mode">
-              <button type="button" data-currency="INR" class="active">&#8377; INR</button>
-              <button type="button" data-currency="USD">$ USD</button>
-            </div>
-            <button type="button" id="openUploadBtn" class="btn-circle" title="Upload CSV, Excel, or JSON" aria-label="Upload CSV, Excel, or JSON">&#8679;</button>
-            <button type="button" id="copySummaryBtn" class="btn-circle" title="Copy Investor Summary" aria-label="Copy Investor Summary">&#128203;</button>
-            <button type="button" id="exportPdfBtn" class="btn-circle" title="Export Board Memo PDF" aria-label="Export Board Memo PDF">&#128196;</button>
-            <button type="button" id="applyOptimalBtn" class="btn-optimal">&#9889; Apply Optimal</button>
-          </div>
-        </header>
-        <div class="sub-status-row" id="dataQualityRow" hidden>
-          <span class="dq-pill" id="dataQualityBadge">--</span>
-          <button type="button" id="clearCustomBtn" class="reset-link">Clear Uploaded Data</button>
         </div>
 
-        <!-- Unified Creamy Segmented KPI Strip (Matching Reference) -->
-        <section class="kpi-strip-card" aria-label="Executive metrics">
-          <div class="kpi-cell">
-            <div class="kpi-head"><span class="kpi-ico">&#9673;</span> Active ARR</div>
-            <div class="kpi-bottom">
-              <span class="kpi-val" id="kpiArr">--</span>
-              <span class="kpi-note pos" id="kpiArrDelta">--</span>
-            </div>
-            <div class="kpi-sub" id="kpiArrSub">--</div>
-          </div>
+        <div class="topbar-group">
+          <button type="button" id="startTourBtn" class="btn btn-ghost btn-sm">4-Step Tour</button>
+          <button type="button" id="openUploadBtn" class="btn btn-ghost btn-sm">&#8679; Upload CSV</button>
+          <button type="button" id="openStripeBtn" class="btn btn-ghost btn-sm">Connect Stripe (read-only)</button>
+          <button type="button" id="copySummaryBtn" class="btn btn-ghost btn-sm">Copy Summary</button>
+          <button type="button" id="exportPdfBtn" class="btn btn-primary btn-sm">&#128196; Board Memo PDF</button>
+          <button type="button" id="applyOptimalBtn" class="btn btn-emerald btn-sm">&#9889; Apply Recommended Fix</button>
+        </div>
+      </header>
 
-          <div class="kpi-cell">
-            <div class="kpi-head"><span class="kpi-ico">&#9685;</span> Gross Margin</div>
-            <div class="kpi-bottom">
-              <span class="kpi-val" id="kpiGm">--</span>
-              <span class="kpi-note" id="kpiGmSub">--</span>
-            </div>
-            <div class="kpi-sub" id="kpiBurnSub">--</div>
-          </div>
+      <!-- Data Provenance Bar -->
+      <div class="provenance-bar">
+        <div class="prov-left">
+          <span class="pill-sample" id="sampleDataTag">SAMPLE DATA &middot; SYNTHETIC 200-ACCOUNT LEDGER</span>
+          <span class="prov-sub" id="heroSubtitle">Loading dataset&hellip;</span>
+        </div>
+        <div class="prov-right" id="dataQualityRow" hidden>
+          <span class="dq-badge" id="dataQualityBadge">--</span>
+          <button type="button" id="clearCustomBtn" class="text-link">Revert to Sample</button>
+        </div>
+      </div>
 
-          <div class="kpi-cell">
-            <div class="kpi-head"><span class="kpi-ico">&#9888;</span> Whale Bleed / yr</div>
-            <div class="kpi-bottom">
-              <span class="kpi-val" id="kpiBleed">--</span>
-              <span class="kpi-note neg" id="kpiBleedSub">--</span>
-            </div>
-            <div class="kpi-sub">Negative-margin drag</div>
-          </div>
+      <!-- Phase 2: Executive Summary Money Story Card (5 Numbers) -->
+      <section class="exec-money-card" id="tourStep1" aria-label="Executive Money Summary">
+        <div class="money-cell">
+          <div class="m-label">1. Total Monthly Bleed</div>
+          <div class="m-val neg" id="kpiBleed">--</div>
+          <div class="m-sub" id="kpiBleedSub">COGS &gt; MRR loss</div>
+        </div>
+        <div class="money-cell">
+          <div class="m-label">2. Negative-Margin Customers</div>
+          <div class="m-val neg" id="kpiToxicCount">--</div>
+          <div class="m-sub" id="kpiToxicSub">Power users draining margin</div>
+        </div>
+        <div class="money-cell">
+          <div class="m-label">3. Margin Today &rarr; After Fix</div>
+          <div class="m-val pos" id="kpiMarginCompare">--</div>
+          <div class="m-sub" id="kpiGmSub">Current active GM</div>
+        </div>
+        <div class="money-cell">
+          <div class="m-label">4. Annualised Savings</div>
+          <div class="m-val pos" id="kpiAnnualSavings">--</div>
+          <div class="m-sub" id="kpiArrSub">Bleed recovery + optimal uplift</div>
+        </div>
+        <div class="money-cell">
+          <div class="m-label">5. Survival &amp; Valuation (P50)</div>
+          <div class="m-val" id="kpiSurvival">--</div>
+          <div class="m-sub" id="kpiEvSub">Implied EV &amp; multiple</div>
+        </div>
+      </section>
 
-          <div class="kpi-cell">
-            <div class="kpi-head"><span class="kpi-ico">&#9733;</span> Implied Valuation</div>
-            <div class="kpi-bottom">
-              <span class="kpi-val" id="kpiEv">--</span>
-              <span class="kpi-note pos" id="kpiEvSub">--</span>
-            </div>
-            <div class="kpi-sub" id="kpiR40Label">Rule of 40 &middot; NRR: <strong id="kpiR40">--</strong></div>
-          </div>
+      <!-- Main Error Banner (Real error state) -->
+      <div class="error-banner" id="errorBanner" hidden role="alert"></div>
 
-          <div class="kpi-cell">
-            <div class="kpi-head"><span class="kpi-ico">&#10003;</span> 24m Survival</div>
-            <div class="kpi-bottom">
-              <span class="kpi-val" id="kpiSurvival">--</span>
-              <span class="kpi-note" id="kpiRunwaySub">--</span>
-            </div>
-            <div class="kpi-sub" id="heroSurvivalBadge">Monte Carlo P50</div>
-          </div>
-        </section>
-
-        <!-- TAB 1: Analytics / War-Room -->
+      <main class="stage-content">
+        <!-- TAB 1: Money & Runway (Monte Carlo + Tornado) -->
         <section class="tab-panel active" id="tab-warroom">
-          <div class="grid-main">
-            <div class="glass-card span-2">
+          <div class="plain-english-banner" id="plainEnglishBanner">
+            Computing 4,000 correlated cash-runway futures&hellip;
+          </div>
+
+          <div class="grid-2">
+            <div class="card span-2">
               <div class="card-head">
                 <div>
-                  <h3>Stochastic Trajectory Trends</h3>
-                  <p class="card-sub">4,000-path correlated simulation across P5&ndash;P95 confidence bands</p>
+                  <h3>4,000-Path Cash &amp; ARR Monte Carlo Simulation</h3>
+                  <p class="card-sub">P5&ndash;P95 confidence bands modeling macro volatility, churn shocks, and LLM/GPU cost drift</p>
                 </div>
-                <div class="card-head-right">
-                  <div class="legend-inline">
-                    <span class="dot-indigo">P50 Median</span>
-                    <span class="dot-soft">P25&ndash;P75 Band</span>
-                  </div>
-                  <div class="segmented" id="fanModeToggle">
-                    <button type="button" data-fan="cash" class="active">Cash Runway</button>
-                    <button type="button" data-fan="arr">ARR Growth</button>
-                  </div>
+                <div class="segmented" id="fanModeToggle">
+                  <button type="button" data-fan="cash" class="active">Cash Runway</button>
+                  <button type="button" data-fan="arr">ARR Growth</button>
                 </div>
               </div>
               <div class="canvas-wrap">
@@ -199,11 +217,11 @@
               </div>
             </div>
 
-            <div class="glass-card">
+            <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Valuation Sensitivity Drivers</h3>
-                  <p class="card-sub">Enterprise Value impact by strategic intervention</p>
+                  <h3>What Moves Your Valuation Most? (Tornado)</h3>
+                  <p class="card-sub">Plain-English sensitivity ranking across 6 levers</p>
                 </div>
               </div>
               <div class="canvas-wrap canvas-wrap-sm">
@@ -212,11 +230,11 @@
               </div>
             </div>
 
-            <div class="glass-card">
+            <div class="card">
               <div class="card-head">
                 <div>
                   <h3>Boardroom Diligence Flags</h3>
-                  <p class="card-sub">Automated investor readiness &amp; margin audit</p>
+                  <p class="card-sub">Automated investor readiness &amp; cost-attribution checks</p>
                 </div>
               </div>
               <div class="flags-list" id="diligenceFlags"></div>
@@ -224,14 +242,14 @@
           </div>
         </section>
 
-        <!-- TAB 2: Whale Bleed Matrix -->
+        <!-- TAB 2: Whale Bleed Table & Drawer -->
         <section class="tab-panel" id="tab-forensics">
-          <div class="grid-main">
-            <div class="glass-card">
+          <div class="grid-2">
+            <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Whale Bleed Matrix (MRR vs. Variable COGS)</h3>
-                  <p class="card-sub">Accounts above the soft coral line cost more to serve than they pay</p>
+                  <h3>Whale Bleed Matrix (MRR vs. Total COGS)</h3>
+                  <p class="card-sub">Accounts above the red line cost more in LLM/GPU/support than they pay</p>
                 </div>
               </div>
               <div class="canvas-wrap">
@@ -240,11 +258,11 @@
               </div>
             </div>
 
-            <div class="glass-card">
+            <div class="card">
               <div class="card-head">
                 <div>
-                  <h3>Revenue Concentration Lorenz Curve</h3>
-                  <p class="card-sub" id="giniHeader">Gini &amp; HHI Concentration Risk</p>
+                  <h3>Customer Revenue Concentration (Lorenz)</h3>
+                  <p class="card-sub" id="giniHeader">Gini &amp; HHI concentration risk</p>
                 </div>
               </div>
               <div class="canvas-wrap">
@@ -254,37 +272,37 @@
             </div>
           </div>
 
-          <div class="glass-card mt-14">
+          <div class="card mt-14" id="tourStep2">
             <div class="card-head">
               <div>
-                <h3>Account-Level Contribution Ledger</h3>
-                <p class="card-sub">Sorted by lowest net margin &mdash; immediate renegotiation or usage-cap targets</p>
+                <h3>Whale Bleed Customer Ledger (Click any row for COGS split &amp; fix)</h3>
+                <p class="card-sub">Click any column header to sort &middot; Red = negative margin, Amber = squeezed (&lt;40% GM), Green = healthy</p>
               </div>
               <div class="table-controls">
-                <input type="text" id="acctSearch" aria-label="Search accounts or plans" placeholder="Search account or plan..." />
-                <select id="cohortFilter" aria-label="Filter by cohort">
-                  <option value="ALL">All Cohorts</option>
-                  <option value="Toxic Bleeder">Toxic Bleeders</option>
-                  <option value="Margin-Squeezed Whale">Margin-Squeezed Whales</option>
-                  <option value="Slow-Payback Drag">Slow-Payback Drag</option>
-                  <option value="Compounding Core">Compounding Core</option>
+                <input type="text" id="acctSearch" aria-label="Search customer or plan" placeholder="Search customer or plan..." />
+                <select id="cohortFilter" aria-label="Filter status">
+                  <option value="ALL">All Statuses</option>
+                  <option value="Toxic Bleeder">Red &middot; Negative Margin</option>
+                  <option value="Margin-Squeezed Whale">Amber &middot; Squeezed (&lt;40%)</option>
+                  <option value="Compounding Core">Green &middot; Compounding</option>
                 </select>
-                <button type="button" id="exportToxicCsvBtn" class="btn-soft">Export CSV</button>
+                <button type="button" id="exportToxicCsvBtn" class="btn btn-ghost btn-sm">Export CSV</button>
               </div>
             </div>
+
             <div class="table-scroll">
-              <table class="data-table">
+              <table class="data-table" id="whaleTable">
                 <thead>
                   <tr>
-                    <th>Account</th>
-                    <th>Segment</th>
-                    <th>Plan</th>
-                    <th class="num">Effective MRR</th>
-                    <th class="num">Variable COGS</th>
-                    <th class="num">Net Margin</th>
-                    <th class="num">GM %</th>
-                    <th class="num">Payback</th>
-                    <th>Cohort</th>
+                    <th class="sortable" data-sort="account_name">Customer</th>
+                    <th class="sortable" data-sort="plan">Plan</th>
+                    <th class="num sortable" data-sort="mrr_eff">MRR</th>
+                    <th class="num sortable" data-sort="cogs_llm_eff">LLM COGS</th>
+                    <th class="num sortable" data-sort="cogs_gpu_eff">GPU COGS</th>
+                    <th class="num sortable" data-sort="cogs_support_eff">Support</th>
+                    <th class="num sortable" data-sort="contrib_margin">Net Margin</th>
+                    <th class="num sortable" data-sort="margin_pct">Margin %</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody id="accountsTbody"></tbody>
@@ -293,42 +311,67 @@
           </div>
         </section>
 
-        <!-- TAB 3: Pareto Pricing -->
+        <!-- TAB 3: Pricing Fix Simulator & Pareto Frontier -->
         <section class="tab-panel" id="tab-pricing">
-          <div class="glass-card">
-            <div class="card-head">
-              <div>
-                <h3>Pareto Pricing &amp; Usage-Cap Frontier</h3>
-                <p class="card-sub">Sweeps 27 hybrid flat + usage-overage packaging combinations against churn elasticity</p>
-              </div>
-              <div id="paretoCallout" class="pareto-pill">--</div>
+          <div class="why-card" id="tourStep3">
+            <div>
+              <div class="why-kicker">RECOMMENDED PRICING FIX &amp; WHY</div>
+              <div class="why-text" id="paretoWhyText">Computing optimal hybrid pricing regime&hellip;</div>
             </div>
-            <div class="canvas-wrap">
-              <canvas id="paretoCanvas"></canvas>
-              <div class="chart-tooltip" id="paretoTooltip"></div>
-            </div>
+            <div class="pareto-badge" id="paretoCallout">--</div>
           </div>
 
-          <div class="glass-card mt-14">
-            <div class="card-head">
-              <div>
-                <h3>Segment Unit Economics Breakdown</h3>
-                <p class="card-sub">Gross margin, acquisition cost &amp; toxic bleed density by tier</p>
+          <div class="grid-2 mt-14">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Pareto Frontier (Click any dot to test)</h3>
+                  <p class="card-sub">Green star = maximum Gross Margin &amp; 24m Valuation after elasticity churn</p>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="paretoCanvas"></canvas>
+                <div class="chart-tooltip" id="paretoTooltip"></div>
               </div>
             </div>
-            <div class="segment-cards" id="segmentCards"></div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Elasticity Sensitivity Range</h3>
+                  <p class="card-sub">Adjust &ldquo;Elasticity Assumption&rdquo; slider on the left to stress-test churn risk</p>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Sensitivity Scenario</th>
+                      <th class="num">Elasticity</th>
+                      <th class="num">Mo. Churn</th>
+                      <th class="num">12m Retention</th>
+                      <th class="num">GM %</th>
+                      <th class="num">Active ARR</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sensitivityTbody"></tbody>
+                </table>
+              </div>
+
+              <div class="segment-cards mt-14" id="segmentCards"></div>
+            </div>
           </div>
         </section>
 
         <!-- TAB 4: Stress-Test -->
         <section class="tab-panel" id="tab-stress">
-          <div class="glass-card">
+          <div class="card">
             <div class="card-head">
               <div>
                 <h3>4-Scenario Capital &amp; Black-Swan War-Game</h3>
-                <p class="card-sub">Median Cash Runway curves: Status Quo vs. Active Plan vs. Pareto Optimal vs. Black-Swan Shock</p>
+                <p class="card-sub">Median Cash Runway comparing Status Quo vs Active Fix vs Pareto Optimal vs GPU/Churn Shock</p>
               </div>
-              <button type="button" id="rerunStressBtn" class="btn-soft">&#8635; Refresh War-Game</button>
+              <button type="button" id="rerunStressBtn" class="btn btn-ghost btn-sm">&#8635; Refresh</button>
             </div>
             <div class="canvas-wrap">
               <canvas id="stressCanvas"></canvas>
@@ -336,12 +379,9 @@
             </div>
           </div>
 
-          <div class="glass-card mt-14">
+          <div class="card mt-14">
             <div class="card-head">
-              <div>
-                <h3>Scenario Matrix Comparison</h3>
-                <p class="card-sub">Side-by-side financial outcomes across strategic regimes</p>
-              </div>
+              <div><h3>Scenario Comparison Matrix</h3></div>
             </div>
             <div class="table-scroll">
               <table class="data-table">
@@ -361,45 +401,61 @@
             </div>
           </div>
         </section>
-      </div>
+      </main>
     </div>
   </div>
 
-  <!-- 2-Step Smart Upload & Column Mapper Modal -->
+  <!-- Customer Detail Slide-Over Drawer (Phase 2 #6) -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="detail-drawer" id="accountDrawer" hidden aria-label="Customer unit economics detail">
+    <div class="drawer-head">
+      <div>
+        <h3 id="acctModalTitle">Customer Detail</h3>
+        <div class="card-sub" id="acctModalSubtitle">--</div>
+      </div>
+      <button type="button" id="closeAccountBtn" class="icon-close" aria-label="Close drawer">&times;</button>
+    </div>
+    <div class="cogs-split-bar" id="drawerSplitBar"></div>
+    <div class="cogs-split-legend" id="drawerSplitLegend"></div>
+    <div class="acct-kpi-grid" id="acctModalGrid"></div>
+    <div class="acct-advice-box" id="acctModalAdvice"></div>
+    <div class="modal-actions">
+      <button type="button" id="acctModalApplyCapBtn" class="btn btn-emerald">&#9889; Simulate P85 Usage Cap</button>
+    </div>
+  </aside>
+
+  <!-- 2-Step Smart Upload & Preview Confirm Modal (Phase 3 #10) -->
   <div class="modal-backdrop" id="uploadModal" hidden>
-    <div class="modal-card modal-card-wide">
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
       <div class="modal-head">
-        <h3>Ingest Company Revenue &amp; Cost Ledger</h3>
-        <button type="button" id="closeUploadBtn" class="icon-close">&times;</button>
+        <h3 id="uploadModalTitle">Upload Company Billing Ledger (Zero-Egress)</h3>
+        <button type="button" id="closeUploadBtn" class="icon-close" aria-label="Close upload modal">&times;</button>
       </div>
       <p class="modal-desc">
-        Upload any Stripe, Razorpay, Zoho, Tally, or Excel export (<code>.csv</code>, <code>.xlsx</code>, <code>.json</code> &mdash; 100% local processing).
+        Processed 100% in memory—nothing is stored on our server. Supports Stripe, Razorpay, Excel (<code>.xlsx</code>), CSV, and JSON.
       </p>
 
-      <!-- Step 1: Drop Primary Billing File -->
       <div id="uploadStep1">
-        <div class="dropzone" id="dropzone">
+        <div class="dropzone" id="dropzone" tabindex="0">
           <input type="file" id="csvFileInput" accept=".csv,.tsv,.json,.xlsx,.xls" hidden />
           <div class="dropzone-title">Drop CSV, Excel (.xlsx), or JSON here, or <span class="link-inline" id="browseFileLink">browse</span></div>
           <div class="dropzone-sub">
-            Templates: <a href="#" id="downloadSampleLink">Full Preset CSV</a> &middot; <a href="#" id="downloadMinimalLink">Minimal 3-Column CSV</a>
+            Download templates:
+            <a href="#" id="downloadStripeLink">Stripe Export CSV</a> &middot;
+            <a href="#" id="downloadRazorpayLink">Razorpay Export CSV</a> &middot;
+            <a href="#" id="downloadMinimalLink">3-Column Minimal CSV</a> &middot;
+            <a href="#" id="downloadSampleLink">Full 200-Acct Sample</a>
           </div>
         </div>
+        <div class="error-example-box" id="uploadErrorBox" hidden></div>
       </div>
 
-      <!-- Step 2: Column Mapper + Optional Cost Join / Total Infra Bill -->
       <div id="uploadStep2" hidden>
         <div class="inspect-banner" id="inspectMeta">--</div>
 
         <div class="mapper-grid">
-          <div class="map-field">
-            <label for="mapAccount">Account / Customer</label>
-            <select id="mapAccount"></select>
-          </div>
-          <div class="map-field">
-            <label for="mapMrr">Revenue / Amount *</label>
-            <select id="mapMrr"></select>
-          </div>
+          <div class="map-field"><label for="mapAccount">Customer / Account</label><select id="mapAccount"></select></div>
+          <div class="map-field"><label for="mapMrr">Revenue / Amount *</label><select id="mapMrr"></select></div>
           <div class="map-field">
             <label for="mapPeriod">Revenue Basis</label>
             <select id="mapPeriod">
@@ -407,34 +463,24 @@
               <option value="annual">Annual (ARR &divide; 12)</option>
             </select>
           </div>
-          <div class="map-field">
-            <label for="mapCogs">Variable Cost / COGS</label>
-            <select id="mapCogs"></select>
-          </div>
-          <div class="map-field">
-            <label for="mapUsage">Usage Units (Tokens / API)</label>
-            <select id="mapUsage"></select>
-          </div>
-          <div class="map-field">
-            <label for="mapCac">CAC (Optional)</label>
-            <select id="mapCac"></select>
-          </div>
-          <div class="map-field">
-            <label for="mapSegment">Segment (Optional)</label>
-            <select id="mapSegment"></select>
-          </div>
-          <div class="map-field">
-            <label for="mapChurned">Churned Flag (Optional)</label>
-            <select id="mapChurned"></select>
-          </div>
+          <div class="map-field"><label for="mapCogs">Variable Cost / COGS</label><select id="mapCogs"></select></div>
+          <div class="map-field"><label for="mapUsage">Usage Units (Tokens / API)</label><select id="mapUsage"></select></div>
+          <div class="map-field"><label for="mapCac">CAC (Optional)</label><select id="mapCac"></select></div>
+          <div class="map-field"><label for="mapSegment">Segment (Optional)</label><select id="mapSegment"></select></div>
+          <div class="map-field"><label for="mapChurned">Churned Flag (Optional)</label><select id="mapChurned"></select></div>
+        </div>
+
+        <div class="preview-confirm-wrap">
+          <div class="preview-confirm-title">Preview First 4 Rows (Confirm Column Mapping)</div>
+          <div class="table-scroll" style="max-height:135px" id="uploadPreviewTable"></div>
         </div>
 
         <div class="optional-enrich">
-          <div class="enrich-title">No COGS column in your Stripe/Razorpay export? Enrich in 1 click:</div>
+          <div class="enrich-title">No COGS column? Enter total monthly cloud/AI bill or join a 2nd Usage CSV:</div>
           <div class="mapper-grid">
             <div class="map-field">
-              <label for="totalMonthlyCogsInput">Total Monthly Infra / AI Bill (<span class="curr-unit">INR</span>)</label>
-              <input type="number" id="totalMonthlyCogsInput" step="any" min="0" placeholder="e.g. 450000 (allocated by usage)" />
+              <label for="totalMonthlyCogsInput">Total Monthly Infra/AI Bill (<span class="curr-unit">INR</span>)</label>
+              <input type="number" id="totalMonthlyCogsInput" step="any" min="0" placeholder="Allocated by usage units" />
             </div>
             <div class="map-field">
               <label for="avgCacInput">Blended Avg CAC (<span class="curr-unit">INR</span>)</label>
@@ -442,14 +488,14 @@
             </div>
           </div>
           <div class="map-field" style="margin-top:8px">
-            <label for="secondaryFileInput">Or join a 2nd AWS / OpenAI / Usage CSV (matches on Customer Name):</label>
+            <label for="secondaryFileInput">Join 2nd AWS / OpenAI / Support CSV (matches on Customer Name):</label>
             <input type="file" id="secondaryFileInput" accept=".csv,.tsv,.json,.xlsx,.xls" />
           </div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="backUploadStepBtn" class="btn-soft">&larr; Choose Different File</button>
-          <button type="button" id="confirmUploadBtn" class="btn-optimal">Run Forensic Audit &rarr;</button>
+          <button type="button" id="backUploadStepBtn" class="btn btn-ghost">&larr; Choose Another File</button>
+          <button type="button" id="confirmUploadBtn" class="btn btn-emerald">Confirm &amp; Run Forensic Audit &rarr;</button>
         </div>
       </div>
 
@@ -457,20 +503,44 @@
     </div>
   </div>
 
-  <!-- Account Drill-Down Diagnostic Modal -->
-  <div class="modal-backdrop" id="accountModal" hidden>
-    <div class="modal-card modal-card-wide">
+  <!-- Honest "Connect Stripe (read-only)" Modal (Phase 3 #11) -->
+  <div class="modal-backdrop" id="stripeModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stripeModalTitle">
       <div class="modal-head">
-        <div>
-          <h3 id="acctModalTitle">Account Diagnostics</h3>
-          <div class="card-sub" id="acctModalSubtitle">--</div>
-        </div>
-        <button type="button" id="closeAccountBtn" class="icon-close">&times;</button>
+        <h3 id="stripeModalTitle">Connect Stripe (Read-Only OAuth)</h3>
+        <button type="button" id="closeStripeBtn" class="icon-close" aria-label="Close Stripe modal">&times;</button>
       </div>
-      <div class="acct-kpi-grid" id="acctModalGrid"></div>
-      <div class="acct-advice-box" id="acctModalAdvice"></div>
+      <div class="honest-oauth-callout">
+        <strong>Honest Prototype Status:</strong> Direct Stripe OAuth sync is <strong>not yet connected</strong> in this single-session prototype.
+        To analyze your Stripe ledger right now, export Customers/Subscriptions/Invoices as CSV and drop it into <em>Upload CSV</em> (or download our Stripe template).
+      </div>
+      <div class="scopes-box">
+        <div class="scopes-title">Exact Read-Only Scopes Planned for Live Integration:</div>
+        <ul>
+          <li><code>read_only</code> — strictly zero write, charge, or refund permissions</li>
+          <li><code>customers:read</code> — account IDs &amp; metadata</li>
+          <li><code>subscriptions:read</code> — active plans, tiers &amp; churned status</li>
+          <li><code>invoices:read</code> — net MRR billed per billing cycle</li>
+          <li><code>usage_records:read</code> — metered usage quantities for overage modeling</li>
+        </ul>
+      </div>
       <div class="modal-actions">
-        <button type="button" id="acctModalApplyCapBtn" class="btn-optimal">&#9889; Simulate P85 Usage Cap</button>
+        <a href="/pitch#waitlist" class="btn btn-ghost">Request Early Access</a>
+        <button type="button" id="stripeUseCsvBtn" class="btn btn-primary">Upload Stripe CSV Instead &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guided 4-Step Tour Overlay (Phase 1 #3) -->
+  <div class="tour-card" id="tourCard" hidden role="dialog" aria-label="4-step guided tour">
+    <div class="tour-step-pill" id="tourStepLabel">STEP 1 OF 4 &middot; BLEED</div>
+    <h4 id="tourTitle">--</h4>
+    <p id="tourBody">--</p>
+    <div class="tour-actions">
+      <button type="button" id="tourSkipBtn" class="text-link">Skip Tour</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" id="tourPrevBtn" class="btn btn-ghost btn-sm">&larr; Back</button>
+        <button type="button" id="tourNextBtn" class="btn btn-primary btn-sm">Next &rarr;</button>
       </div>
     </div>
   </div>

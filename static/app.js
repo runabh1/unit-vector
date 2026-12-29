@@ -1,4 +1,4 @@
-/* UnitVector Interactive Quantitative War-Room Client (Zero-Flaw Production Edition) */
+/* UnitVector Dark Linear/Stripe Workspace — Sample Tour, COGS Split, Sensitivity & Zero-Egress Upload */
 
 const STORAGE_KEY = "unitvector_custom_ledger_v1";
 
@@ -13,6 +13,9 @@ const state = {
   pendingFile: null,
   analysis: null,
   stress: null,
+  sortCol: "contrib_margin",
+  sortDir: "asc",
+  tourStep: 0,
   debounceTimer: null,
   hoverPoints: {
     fan: [],
@@ -35,6 +38,17 @@ function showToast(msg) {
   el._timer = setTimeout(() => {
     el.hidden = true;
   }, 3200);
+}
+
+function showErrorBanner(msg) {
+  const el = $("errorBanner");
+  if (!el) return;
+  if (!msg) {
+    el.hidden = true;
+    return;
+  }
+  el.textContent = msg;
+  el.hidden = false;
 }
 
 function fmtMoney(val, currency = state.currency) {
@@ -65,11 +79,37 @@ function fmtShortAxis(val) {
   return `${sign}$${Math.round(abs)}`;
 }
 
+function logEvent(eventName) {
+  fetch("/api/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event_name: eventName, page: "/app" }),
+  }).catch(() => {});
+}
+
+async function waitForBackend() {
+  const splash = $("coldSplash");
+  const coldMsg = $("coldMsg");
+  for (let i = 1; i <= 15; i++) {
+    try {
+      const res = await fetch("/api/ping");
+      if (res.ok) {
+        if (splash) splash.classList.add("hidden");
+        return true;
+      }
+    } catch (_e) {}
+    if (coldMsg) coldMsg.textContent = `Waking Render backend (attempt ${i}/15)...`;
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  if (splash) splash.classList.add("hidden");
+  return false;
+}
+
 function readLevers() {
   return {
     price_lift_pct: Number($("priceLift").value),
     overage_threshold_pct: Number($("overageCap").value),
-    overage_capture_rate: 0.72,
+    overage_capture_rate: Number($("overageRate").value),
     price_elasticity: Number($("elasticity").value),
     cogs_reduction_pct: Number($("cogsRed").value),
     cac_reduction_pct: Number($("cacRed").value),
@@ -93,13 +133,11 @@ function updateSliderReadouts() {
   const oc = Number($("overageCap").value);
   $("valOverageCap").textContent = oc >= 100 ? "Off (P100)" : `> P${oc} Usage`;
 
+  $("valOverageRate").textContent = `${Number($("overageRate").value).toFixed(2)}x`;
   $("valElasticity").textContent = Number($("elasticity").value).toFixed(2);
 
   const cr = Number($("cogsRed").value);
   $("valCogsRed").textContent = `${cr >= 0 ? "-" : "+"}${Math.abs(cr)}% COGS`;
-
-  const cac = Number($("cacRed").value);
-  $("valCacRed").textContent = `${cac >= 0 ? "-" : "+"}${Math.abs(cac)}% CAC`;
 
   const chr = Number($("churnRed").value);
   $("valChurnRed").textContent = `${chr >= 0 ? "-" : "+"}${Math.abs(chr)}% Churn`;
@@ -126,8 +164,8 @@ function applyDefaultsToInputs(defaults) {
 function resetStrategicSliders() {
   $("priceLift").value = 0;
   $("overageCap").value = 100;
+  $("overageRate").value = 0.72;
   $("cogsRed").value = 0;
-  $("cacRed").value = 0;
   $("churnRed").value = 0;
   $("expansionLift").value = 0;
   $("macroVol").value = 18;
@@ -137,20 +175,23 @@ function resetStrategicSliders() {
 function updateDataQualityBanner() {
   const row = $("dataQualityRow");
   const badge = $("dataQualityBadge");
+  const sampleTag = $("sampleDataTag");
   if (!state.customRows) {
     row.hidden = true;
+    sampleTag.textContent = "SAMPLE DATA · SYNTHETIC AI-SAAS LEDGER";
     return;
   }
   row.hidden = false;
+  sampleTag.textContent = "UPLOADED LEDGER · ZERO-EGRESS IN-MEMORY";
   const dq = state.dataQuality || {};
   const modeMap = {
     exact_per_account: "Exact Per-Account COGS",
-    joined_cost_ledger: `Merged 2nd Cost/Usage File (${dq.joined_matches || 0} matched)`,
-    usage_allocated_total_bill: "Total Infra Bill Allocated by Usage",
-    revenue_allocated_total_bill: "Total Infra Bill Allocated by Revenue",
-    uniform_estimated: "Uniform 28% COGS Estimate (Add Cost/Usage CSV for Whale Bleed)",
+    joined_cost_ledger: `Merged Cost CSV (${dq.joined_matches || 0} matched)`,
+    usage_allocated_total_bill: "Infra Bill Allocated by Usage",
+    revenue_allocated_total_bill: "Infra Bill Allocated by Revenue",
+    uniform_estimated: "Uniform 28% COGS Estimate",
   };
-  badge.textContent = `Ledger: ${state.datasetName} · ${modeMap[dq.cogs_mode] || "Custom"} · ${dq.revenue_period === "annual" ? "Annual ÷ 12" : "Monthly MRR"}`;
+  badge.textContent = `${state.datasetName} · ${modeMap[dq.cogs_mode] || "Custom"} · ${dq.revenue_period === "annual" ? "Annual ÷ 12" : "Monthly MRR"}`;
 }
 
 async function fetchPresets(applyDefaults = true) {
@@ -170,7 +211,7 @@ async function fetchPresets(applyDefaults = true) {
   if (state.customRows) {
     const opt = document.createElement("option");
     opt.value = "__custom__";
-    opt.textContent = state.datasetName;
+    opt.textContent = `Uploaded: ${state.datasetName}`;
     select.appendChild(opt);
     select.value = "__custom__";
   } else {
@@ -185,45 +226,48 @@ async function fetchPresets(applyDefaults = true) {
 
 async function runAnalysis() {
   $("simStatus").textContent = "Simulating 4,000 paths...";
+  showErrorBanner(null);
   const t0 = performance.now();
-  const payload = {
-    preset_id: state.presetId,
-    currency: state.currency,
-    levers: readLevers(),
-    custom_rows: state.customRows,
-    dataset_name: state.datasetName,
-    data_quality: state.dataQuality,
-  };
-
-  const res = await fetch("/api/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    $("simStatus").textContent = "Analysis error";
-    showToast("Analysis request failed.");
-    return;
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        preset_id: state.presetId,
+        currency: state.currency,
+        levers: readLevers(),
+        custom_rows: state.customRows,
+        dataset_name: state.datasetName,
+        data_quality: state.dataQuality,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showErrorBanner(err.detail || "Simulation failed. Check input values.");
+      $("simStatus").textContent = "Error";
+      return;
+    }
+    state.analysis = await res.json();
+    const elapsed = Math.round(performance.now() - t0);
+    $("simStatus").textContent = `4,000 Monte Carlo paths · ${elapsed} ms`;
+    renderAll();
+  } catch (_e) {
+    showErrorBanner("Unable to reach UnitVector backend. Server may still be waking up.");
   }
-  state.analysis = await res.json();
-  const elapsed = Math.round(performance.now() - t0);
-  $("simStatus").textContent = `4,000 Monte Carlo paths · ${elapsed} ms`;
-  renderAll();
 }
 
 async function runStressTest() {
-  const payload = {
-    preset_id: state.presetId,
-    currency: state.currency,
-    levers: readLevers(),
-    custom_rows: state.customRows,
-    dataset_name: state.datasetName,
-    data_quality: state.dataQuality,
-  };
   const res = await fetch("/api/stress-test", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      preset_id: state.presetId,
+      currency: state.currency,
+      levers: readLevers(),
+      custom_rows: state.customRows,
+      dataset_name: state.datasetName,
+      data_quality: state.dataQuality,
+    }),
   });
   if (!res.ok) return;
   state.stress = await res.json();
@@ -248,35 +292,30 @@ function renderKPIs() {
   if (!d) return;
   const s = d.forensics.summary;
   const k = d.montecarlo.kpis;
+  const rec = d.pareto?.recommended || {};
 
-  $("heroTitle").textContent = d.dataset_name;
-  $("heroSubtitle").textContent = `${s.account_count} accounts · ${s.toxic_count} negative-margin whales · ${d.currency} mode`;
+  $("heroSubtitle").textContent = `${d.dataset_name} · ${s.account_count} accounts · Active ARR ${fmtMoney(s.total_arr)}`;
   $("navToxicBadge").textContent = s.toxic_count;
 
-  $("kpiArr").textContent = fmtMoney(s.total_arr);
-  const arrDiff = s.total_arr - s.baseline_arr;
-  const arrPct = s.baseline_arr > 0 ? (arrDiff / s.baseline_arr) * 100 : 0;
-  $("kpiArrDelta").textContent = `${arrPct >= 0 ? "+" : ""}${arrPct.toFixed(1)}% vs base`;
-  $("kpiArrDelta").className = `kpi-note ${arrPct >= 0 ? "pos" : "neg"}`;
-  $("kpiArrSub").textContent = `Baseline ${fmtMoney(s.baseline_arr)}`;
+  $("kpiBleed").textContent = `${fmtMoney(s.monthly_bleed)}/mo`;
+  $("kpiBleed").className = `m-val ${s.monthly_bleed > 0 ? "neg" : "pos"}`;
+  $("kpiBleedSub").textContent = `Baseline: ${fmtMoney(s.baseline_monthly_bleed)}/mo`;
 
-  $("kpiGm").textContent = `${s.blended_gm_pct.toFixed(1)}%`;
-  $("kpiGmSub").textContent = `Base ${s.baseline_gm_pct.toFixed(1)}%`;
-  $("kpiGmSub").className = `kpi-note ${s.blended_gm_pct >= 65 ? "pos" : "neg"}`;
-  $("kpiBurnSub").textContent = `Burn ${k.burn_multiple.toFixed(2)}x · Payback ${s.avg_payback_months}m`;
+  $("kpiToxicCount").textContent = `${s.toxic_count} / ${s.account_count}`;
+  $("kpiToxicCount").className = `m-val ${s.toxic_count > 0 ? "neg" : "pos"}`;
+  $("kpiToxicSub").textContent = `LLM ${fmtMoney(s.total_cogs_llm)} · GPU ${fmtMoney(s.total_cogs_gpu)}`;
 
-  $("kpiBleed").textContent = fmtMoney(s.annual_bleed);
-  $("kpiBleedSub").textContent = `${s.toxic_count} toxic`;
-  $("kpiBleedSub").className = `kpi-note ${s.toxic_count > 0 ? "neg" : "pos"}`;
+  const fixGm = rec.blended_gm_pct ?? s.blended_gm_pct;
+  $("kpiMarginCompare").textContent = `${s.baseline_gm_pct.toFixed(1)}% \u2192 ${Number(fixGm).toFixed(1)}%`;
+  $("kpiGmSub").textContent = `Current active GM: ${s.blended_gm_pct.toFixed(1)}%`;
 
-  $("kpiEv").textContent = fmtMoney(k.implied_ev_p50);
-  $("kpiEvSub").textContent = `${k.implied_multiple_p50}x EV/ARR`;
-  $("kpiR40").textContent = `${k.rule_of_40.toFixed(0)}% / ${k.nrr_pct.toFixed(0)}%`;
+  $("kpiAnnualSavings").textContent = `${fmtMoney(d.annualized_savings)}/yr`;
+  $("kpiArrSub").textContent = `Recommended fix: ${rec.label || "N/A"}`;
 
-  $("kpiSurvival").textContent = `${k.survival_probability_pct.toFixed(1)}%`;
-  $("kpiRunwaySub").textContent = k.median_runway_label;
-  $("kpiRunwaySub").className = `kpi-note ${k.survival_probability_pct >= 80 ? "pos" : "neg"}`;
-  $("heroSurvivalBadge").textContent = `Churn ${s.weighted_monthly_churn_pct}%/mo · 4,000 sims`;
+  $("kpiSurvival").textContent = `${k.survival_probability_pct.toFixed(0)}% · ${fmtMoney(k.implied_ev_p50)}`;
+  $("kpiEvSub").textContent = `${k.implied_multiple_p50}x EV/ARR · Rule of 40: ${k.rule_of_40.toFixed(0)}%`;
+
+  $("plainEnglishBanner").textContent = `${k.plain_english_survival} (Runway: ${k.median_runway_label} · Burn Multiple: ${k.burn_multiple}x)`;
 }
 
 function setupCanvas(canvas) {
@@ -318,10 +357,9 @@ function drawFanChart() {
 
   ctx.save();
   ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
   ctx.font = "11px JetBrains Mono, monospace";
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   ctx.textAlign = "right";
   for (let i = 0; i <= 4; i++) {
     const val = minY + ((maxY - minY) * i) / 4;
@@ -338,13 +376,13 @@ function drawFanChart() {
     const y0 = yOf(0);
     ctx.save();
     ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = "rgba(225, 29, 72, 0.55)";
+    ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
     ctx.beginPath();
     ctx.moveTo(pad.left, y0);
     ctx.lineTo(w - pad.right, y0);
     ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = "#e11d48";
+    ctx.fillStyle = "#f43f5e";
     ctx.textAlign = "left";
     ctx.font = "bold 10px Inter, sans-serif";
     ctx.fillText("CASH ZERO BOUNDARY", pad.left + 8, y0 - 6);
@@ -365,23 +403,8 @@ function drawFanChart() {
     ctx.fill();
   };
 
-  drawBand(fan.p5, fan.p95, isCash ? "rgba(67, 56, 202, 0.08)" : "rgba(22, 163, 74, 0.09)");
-  drawBand(fan.p25, fan.p75, isCash ? "rgba(67, 56, 202, 0.16)" : "rgba(22, 163, 74, 0.17)");
-
-  const grad = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
-  grad.addColorStop(0, isCash ? "rgba(67, 56, 202, 0.14)" : "rgba(22, 163, 74, 0.14)");
-  grad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
-  ctx.beginPath();
-  months.forEach((m, i) => {
-    const x = xOf(m), y = yOf(fan.p50[i]);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.lineTo(xOf(months[months.length - 1]), h - pad.bottom);
-  ctx.lineTo(xOf(months[0]), h - pad.bottom);
-  ctx.closePath();
-  ctx.fillStyle = grad;
-  ctx.fill();
+  drawBand(fan.p5, fan.p95, isCash ? "rgba(99, 102, 241, 0.14)" : "rgba(16, 185, 129, 0.14)");
+  drawBand(fan.p25, fan.p75, isCash ? "rgba(99, 102, 241, 0.28)" : "rgba(16, 185, 129, 0.28)");
 
   ctx.beginPath();
   months.forEach((m, i) => {
@@ -389,17 +412,15 @@ function drawFanChart() {
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
-  ctx.strokeStyle = isCash ? "#4338ca" : "#16a34a";
+  ctx.strokeStyle = isCash ? "#818cf8" : "#10b981";
   ctx.lineWidth = 2.6;
   ctx.stroke();
 
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   ctx.font = "11px JetBrains Mono, monospace";
   ctx.textAlign = "center";
   months.forEach((m, i) => {
-    if (i % 4 === 0 || i === months.length - 1) {
-      ctx.fillText(`M${m}`, xOf(m), h - 8);
-    }
+    if (i % 4 === 0 || i === months.length - 1) ctx.fillText(`M${m}`, xOf(m), h - 8);
   });
 
   state.hoverPoints.fan = months.map((m, i) => ({
@@ -421,7 +442,7 @@ function drawTornadoChart() {
   const canvas = $("tornadoCanvas");
   const { ctx, w, h } = setupCanvas(canvas);
 
-  const pad = { top: 14, right: 20, bottom: 24, left: 162 };
+  const pad = { top: 14, right: 20, bottom: 24, left: 178 };
   const plotW = w - pad.left - pad.right;
   const plotH = h - pad.top - pad.bottom;
 
@@ -429,17 +450,17 @@ function drawTornadoChart() {
   rows.forEach((r) => {
     maxAbs = Math.max(maxAbs, Math.abs(r.ev_upside), Math.abs(r.ev_downside));
   });
-  const zeroX = pad.left + plotW * 0.45;
+  const zeroX = pad.left + plotW * 0.44;
   const scalePos = (plotW * 0.52) / maxAbs;
-  const scaleNeg = (plotW * 0.42) / maxAbs;
+  const scaleNeg = (plotW * 0.40) / maxAbs;
 
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
   ctx.beginPath();
   ctx.moveTo(zeroX, pad.top);
   ctx.lineTo(zeroX, h - pad.bottom);
   ctx.stroke();
 
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   ctx.font = "10px JetBrains Mono, monospace";
   ctx.textAlign = "center";
   ctx.fillText(`-${fmtShortAxis(maxAbs)}`, pad.left + 18, h - 6);
@@ -454,26 +475,21 @@ function drawTornadoChart() {
     const cy = pad.top + idx * rowH + rowH / 2;
     const y = cy - barH / 2;
 
-    ctx.fillStyle = "#525d73";
+    ctx.fillStyle = "#a1acc2";
     ctx.font = "11px Inter, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(r.lever, pad.left - 10, cy + 4);
 
     if (r.ev_downside < 0) {
       const bw = Math.abs(r.ev_downside) * scaleNeg;
-      ctx.fillStyle = "rgba(225, 29, 72, 0.72)";
-      ctx.beginPath();
-      ctx.roundRect(zeroX - bw, y, bw, barH, [4, 0, 0, 4]);
-      ctx.fill();
+      ctx.fillStyle = "rgba(244, 63, 94, 0.80)";
+      ctx.fillRect(zeroX - bw, y, bw, barH);
     }
     if (r.ev_upside > 0) {
       const bw = r.ev_upside * scalePos;
-      ctx.fillStyle = "rgba(67, 56, 202, 0.85)";
-      ctx.beginPath();
-      ctx.roundRect(zeroX, y, bw, barH, [0, 4, 4, 0]);
-      ctx.fill();
+      ctx.fillStyle = "rgba(99, 102, 241, 0.88)";
+      ctx.fillRect(zeroX, y, bw, barH);
     }
-
     hitboxes.push({ y1: y, y2: y + barH, row: r, cy });
   });
 
@@ -497,7 +513,6 @@ function drawScatterChart() {
   const allAccts = state.analysis?.forensics?.accounts || [];
   if (!allAccts.length) return;
 
-  // Stratified sample up to 600 points (keeping 100% of Toxic Bleeders) for 60fps on massive CSVs
   let accts = allAccts;
   if (allAccts.length > 600) {
     const toxic = allAccts.filter((a) => a.contrib_margin < 0).slice(0, 260);
@@ -521,14 +536,12 @@ function drawScatterChart() {
   ctx.lineTo(xOf(maxVal), yOf(maxVal));
   ctx.lineTo(xOf(0), yOf(maxVal));
   ctx.closePath();
-  ctx.fillStyle = "rgba(225, 29, 72, 0.05)";
+  ctx.fillStyle = "rgba(244, 63, 94, 0.08)";
   ctx.fill();
 
-  ctx.save();
-  ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
   ctx.font = "10.5px JetBrains Mono, monospace";
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   for (let i = 0; i <= 4; i++) {
     const v = (maxVal * i) / 4;
     ctx.beginPath();
@@ -540,11 +553,10 @@ function drawScatterChart() {
     ctx.textAlign = "center";
     ctx.fillText(fmtShortAxis(v), xOf(v), h - 10);
   }
-  ctx.restore();
 
   ctx.save();
   ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = "#e11d48";
+  ctx.strokeStyle = "#f43f5e";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(xOf(0), yOf(0));
@@ -552,10 +564,10 @@ function drawScatterChart() {
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = "#e11d48";
+  ctx.fillStyle = "#fda4af";
   ctx.font = "bold 10px Inter, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("NEGATIVE MARGIN ZONE (COGS > MRR)", pad.left + 8, pad.top + 14);
+  ctx.fillText("LOSS ZONE (COGS > MRR)", pad.left + 8, pad.top + 14);
 
   const pts = [];
   accts.forEach((a) => {
@@ -566,10 +578,10 @@ function drawScatterChart() {
     ctx.beginPath();
     ctx.arc(x, y, isToxic ? 4.8 : 3.5, 0, Math.PI * 2);
     ctx.fillStyle = isToxic
-      ? "rgba(225, 29, 72, 0.85)"
+      ? "rgba(244, 63, 94, 0.92)"
       : isSqueezed
-      ? "rgba(217, 119, 6, 0.78)"
-      : "rgba(67, 56, 202, 0.65)";
+      ? "rgba(245, 158, 11, 0.85)"
+      : "rgba(16, 185, 129, 0.72)";
     ctx.fill();
     pts.push({ x, y, acct: a });
   });
@@ -592,11 +604,9 @@ function drawLorenzChart() {
   const xOf = (p) => pad.left + (p / 100) * plotW;
   const yOf = (p) => pad.top + (1 - p / 100) * plotH;
 
-  ctx.save();
-  ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
   ctx.font = "10.5px JetBrains Mono, monospace";
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   for (let p = 0; p <= 100; p += 25) {
     ctx.beginPath();
     ctx.moveTo(pad.left, yOf(p));
@@ -607,11 +617,10 @@ function drawLorenzChart() {
     ctx.textAlign = "center";
     ctx.fillText(`${p}%`, xOf(p), h - 10);
   }
-  ctx.restore();
 
   ctx.save();
   ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = "#94a3b8";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
   ctx.beginPath();
   ctx.moveTo(xOf(0), yOf(0));
   ctx.lineTo(xOf(100), yOf(100));
@@ -624,7 +633,7 @@ function drawLorenzChart() {
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
-  ctx.strokeStyle = "#4338ca";
+  ctx.strokeStyle = "#06b6d4";
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
@@ -633,20 +642,39 @@ function drawLorenzChart() {
     const x = xOf(pt.pop_pct), y = yOf(pt.rev_pct);
     ctx.beginPath();
     ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#4338ca";
+    ctx.fillStyle = "#22d3ee";
     ctx.fill();
     pts.push({ x, y, pt });
   });
   state.hoverPoints.lorenz = pts;
 }
 
-function openAccountDrilldown(acct) {
+function openAccountDrawer(acct) {
   $("acctModalTitle").textContent = acct.account_name;
   $("acctModalSubtitle").textContent = `${acct.segment} · ${acct.plan} · ${acct.cohort}`;
 
+  const llm = Number(acct.cogs_llm_eff ?? acct.cogs_eff * 0.55);
+  const gpu = Number(acct.cogs_gpu_eff ?? acct.cogs_eff * 0.30);
+  const sup = Number(acct.cogs_support_eff ?? acct.cogs_eff * 0.15);
+  const tot = Math.max(1, llm + gpu + sup);
+  const pLlm = ((llm / tot) * 100).toFixed(0);
+  const pGpu = ((gpu / tot) * 100).toFixed(0);
+  const pSup = Math.max(0, 100 - Number(pLlm) - Number(pGpu));
+
+  $("drawerSplitBar").innerHTML = `
+    <div style="width:${pLlm}%;background:#6366f1" title="LLM ${pLlm}%"></div>
+    <div style="width:${pGpu}%;background:#06b6d4" title="GPU ${pGpu}%"></div>
+    <div style="width:${pSup}%;background:#f59e0b" title="Support ${pSup}%"></div>
+  `;
+  $("drawerSplitLegend").innerHTML = `
+    <span>&#9632; LLM: ${fmtMoney(llm)} (${pLlm}%)</span>
+    <span>&#9632; GPU: ${fmtMoney(gpu)} (${pGpu}%)</span>
+    <span>&#9632; Support: ${fmtMoney(sup)} (${pSup}%)</span>
+  `;
+
   const metrics = [
     ["Effective MRR", fmtMoney(acct.mrr_eff)],
-    ["Variable COGS", fmtMoney(acct.cogs_eff)],
+    ["Total Variable COGS", fmtMoney(acct.cogs_eff)],
     ["Net Margin", `${fmtMoney(acct.contrib_margin)} (${acct.margin_pct.toFixed(1)}%)`],
     ["Implied LTV", fmtMoney(acct.ltv)],
     ["CAC Payback", acct.payback_months >= 900 ? "Never (Negative)" : `${acct.payback_months} mo`],
@@ -654,26 +682,26 @@ function openAccountDrilldown(acct) {
   ];
 
   $("acctModalGrid").innerHTML = metrics
-    .map(
-      ([lbl, val]) => `
-      <div class="acct-stat-box">
-        <span>${lbl}</span>
-        <strong>${val}</strong>
-      </div>`
-    )
+    .map(([lbl, val]) => `<div class="acct-stat-box"><span>${lbl}</span><strong>${val}</strong></div>`)
     .join("");
 
   let advice = "";
   if (acct.contrib_margin < 0) {
     const gap = Math.abs(acct.contrib_margin) + acct.mrr_eff * 0.35;
-    advice = `<strong>Toxic Bleeder Alert:</strong> Serving this account costs <strong>${fmtMoney(acct.cogs_eff)}/mo</strong> vs. <strong>${fmtMoney(acct.mrr_eff)}/mo</strong> billed. Applying a P85/P60 usage overage fee of ~<strong>${fmtMoney(gap)}/mo</strong> (or migrating them to dedicated usage pricing) flips this account to a healthy ~35%+ gross margin.`;
-  } else if (acct.payback_months > 18) {
-    advice = `<strong>Slow-Payback Alert:</strong> Margin is positive (${acct.margin_pct.toFixed(1)}%), but acquisition cost (${fmtMoney(acct.cac_eff)}) takes ${acct.payback_months} months to recover. Push for annual upfront billing or reduce onboarding CAC.`;
+    advice = `<strong>Toxic Bleeder:</strong> Serving this account costs <strong>${fmtMoney(acct.cogs_eff)}/mo</strong> (LLM ${fmtMoney(llm)} + GPU ${fmtMoney(gpu)} + Support ${fmtMoney(sup)}) vs. <strong>${fmtMoney(acct.mrr_eff)}/mo</strong> MRR. Adding a P85/P60 overage fee of ~<strong>${fmtMoney(gap)}/mo</strong> restores ~35%+ gross margin.`;
+  } else if (acct.margin_pct < 40) {
+    advice = `<strong>Margin-Squeezed Account:</strong> Margin is positive (${acct.margin_pct.toFixed(1)}%) but below the 40% institutional floor due to heavy LLM/GPU inference. Apply metered overages above included usage.`;
   } else {
-    advice = `<strong>Healthy / Compounding Account:</strong> Strong unit margin (${acct.margin_pct.toFixed(1)}%) and ${acct.ltv_cac}x LTV:CAC. Ideal candidate for seat or AI-addon expansion.`;
+    advice = `<strong>Healthy Compounder:</strong> Strong ${acct.margin_pct.toFixed(1)}% gross margin and ${acct.ltv_cac}x LTV:CAC.`;
   }
   $("acctModalAdvice").innerHTML = advice;
-  $("accountModal").hidden = false;
+  $("drawerBackdrop").hidden = false;
+  $("accountDrawer").hidden = false;
+}
+
+function closeAccountDrawer() {
+  $("drawerBackdrop").hidden = true;
+  $("accountDrawer").hidden = true;
 }
 
 function renderAccountsTable() {
@@ -681,45 +709,63 @@ function renderAccountsTable() {
   const q = ($("acctSearch").value || "").trim().toLowerCase();
   const cohort = $("cohortFilter").value;
 
-  const filtered = accts
-    .filter((a) => {
-      if (cohort !== "ALL" && a.cohort !== cohort) return false;
-      if (q && !a.account_name.toLowerCase().includes(q) && !a.plan.toLowerCase().includes(q)) return false;
-      return true;
-    })
-    .sort((a, b) => a.contrib_margin - b.contrib_margin)
-    .slice(0, 80);
+  const filtered = accts.filter((a) => {
+    if (cohort === "Toxic Bleeder" && a.contrib_margin >= 0) return false;
+    if (cohort === "Margin-Squeezed Whale" && !(a.contrib_margin >= 0 && a.margin_pct < 40)) return false;
+    if (cohort === "Compounding Core" && !(a.contrib_margin >= 0 && a.margin_pct >= 40)) return false;
+    if (q && !a.account_name.toLowerCase().includes(q) && !a.plan.toLowerCase().includes(q)) return false;
+    return true;
+  });
 
-  const badgeClass = (c) => {
-    if (c === "Toxic Bleeder") return "cohort-toxic";
-    if (c === "Margin-Squeezed Whale") return "cohort-whale";
-    if (c === "Slow-Payback Drag") return "cohort-slow";
-    if (c === "Compounding Core") return "cohort-core";
-    return "cohort-healthy";
+  const col = state.sortCol;
+  const dir = state.sortDir === "asc" ? 1 : -1;
+  filtered.sort((a, b) => {
+    const va = a[col];
+    const vb = b[col];
+    if (typeof va === "string") return va.localeCompare(vb) * dir;
+    return (Number(va || 0) - Number(vb || 0)) * dir;
+  });
+
+  const rows = filtered.slice(0, 100);
+  const statusOf = (a) => {
+    if (a.contrib_margin < 0) return ["status-red", "Negative"];
+    if (a.margin_pct < 40) return ["status-amber", "Squeezed"];
+    return ["status-green", "Healthy"];
   };
 
   const tbody = $("accountsTbody");
-  tbody.innerHTML = filtered
-    .map(
-      (a) => `
-      <tr data-acct-id="${a.account_id}" title="Click for account turnaround diagnostics">
-        <td><strong>${a.account_name}</strong></td>
-        <td>${a.segment}</td>
-        <td>${a.plan}</td>
-        <td class="num">${fmtMoney(a.mrr_eff)}</td>
-        <td class="num">${fmtMoney(a.cogs_eff)}</td>
-        <td class="num ${a.contrib_margin < 0 ? "neg" : "pos"}">${fmtMoney(a.contrib_margin)}</td>
-        <td class="num ${a.margin_pct < 0 ? "neg" : ""}">${a.margin_pct.toFixed(1)}%</td>
-        <td class="num">${a.payback_months >= 900 ? "\u221E" : `${a.payback_months}m`}</td>
-        <td><span class="cohort-pill ${badgeClass(a.cohort)}">${a.cohort}</span></td>
-      </tr>`
-    )
+  tbody.innerHTML = rows
+    .map((a) => {
+      const [cls, lbl] = statusOf(a);
+      const llm = a.cogs_llm_eff ?? a.cogs_eff * 0.55;
+      const gpu = a.cogs_gpu_eff ?? a.cogs_eff * 0.30;
+      const sup = a.cogs_support_eff ?? a.cogs_eff * 0.15;
+      return `
+        <tr data-acct-id="${a.account_id}" tabindex="0">
+          <td><strong>${a.account_name}</strong></td>
+          <td>${a.plan}</td>
+          <td class="num">${fmtMoney(a.mrr_eff)}</td>
+          <td class="num">${fmtMoney(llm)}</td>
+          <td class="num">${fmtMoney(gpu)}</td>
+          <td class="num">${fmtMoney(sup)}</td>
+          <td class="num ${a.contrib_margin < 0 ? "neg" : "pos"}">${fmtMoney(a.contrib_margin)}</td>
+          <td class="num ${a.margin_pct < 0 ? "neg" : ""}">${a.margin_pct.toFixed(1)}%</td>
+          <td><span class="status-pill ${cls}">${lbl}</span></td>
+        </tr>`;
+    })
     .join("");
 
   tbody.querySelectorAll("tr[data-acct-id]").forEach((tr) => {
-    tr.addEventListener("click", () => {
-      const target = filtered.find((x) => x.account_id === tr.dataset.acctId);
-      if (target) openAccountDrilldown(target);
+    const open = () => {
+      const target = rows.find((x) => x.account_id === tr.dataset.acctId);
+      if (target) openAccountDrawer(target);
+    };
+    tr.addEventListener("click", open);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        open();
+      }
     });
   });
 }
@@ -730,8 +776,9 @@ function drawParetoChart() {
   const pts = pareto.frontier || [];
   const rec = pareto.recommended;
   if (rec) {
-    $("paretoCallout").textContent = `Optimal: ${rec.label} \u2192 ${rec.blended_gm_pct}% GM \u00B7 ${fmtMoney(rec.implied_ev)} 24m EV`;
+    $("paretoCallout").textContent = `Recommended: ${rec.label} → ${rec.blended_gm_pct}% GM · ${fmtMoney(rec.implied_ev)} EV`;
   }
+  $("paretoWhyText").textContent = pareto.why_recommended || "";
 
   const canvas = $("paretoCanvas");
   const { ctx, w, h } = setupCanvas(canvas);
@@ -749,11 +796,9 @@ function drawParetoChart() {
   const xOf = (gm) => pad.left + ((gm - minX) / Math.max(1, maxX - minX)) * plotW;
   const yOf = (ev) => pad.top + (1 - (ev - minY) / Math.max(1, maxY - minY)) * plotH;
 
-  ctx.save();
-  ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
   ctx.font = "11px JetBrains Mono, monospace";
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   for (let i = 0; i <= 4; i++) {
     const yv = minY + ((maxY - minY) * i) / 4;
     ctx.beginPath();
@@ -767,7 +812,6 @@ function drawParetoChart() {
     ctx.textAlign = "center";
     ctx.fillText(`${xv.toFixed(0)}% GM`, xOf(xv), h - 10);
   }
-  ctx.restore();
 
   const hover = [];
   pts.forEach((p) => {
@@ -777,42 +821,56 @@ function drawParetoChart() {
     ctx.beginPath();
     ctx.arc(x, y, isRec ? 8 : p.is_current ? 6.5 : 4.8, 0, Math.PI * 2);
     ctx.fillStyle = isRec
-      ? "#16a34a"
+      ? "#10b981"
       : p.is_current
-      ? "#d97706"
+      ? "#f59e0b"
       : p.price_lift_pct === 0
-      ? "rgba(14, 165, 233, 0.75)"
+      ? "rgba(6, 182, 212, 0.78)"
       : p.price_lift_pct === 8
-      ? "rgba(67, 56, 202, 0.78)"
-      : "rgba(225, 29, 72, 0.70)";
+      ? "rgba(99, 102, 241, 0.85)"
+      : "rgba(244, 63, 94, 0.78)";
     ctx.fill();
 
     if (isRec) {
-      ctx.strokeStyle = "#14532d";
+      ctx.strokeStyle = "#ecfdf5";
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = "#15803d";
+      ctx.fillStyle = "#10b981";
       ctx.font = "bold 11px Inter, sans-serif";
       const placeLeft = x > pad.left + plotW * 0.62;
       ctx.textAlign = placeLeft ? "right" : "left";
-      ctx.fillText(`OPTIMAL (${p.label})`, placeLeft ? x - 12 : x + 12, y + 4);
+      ctx.fillText(`RECOMMENDED (${p.label})`, placeLeft ? x - 12 : x + 12, y + 4);
     }
     hover.push({ x, y, pt: p });
   });
   state.hoverPoints.pareto = hover;
 }
 
-function renderSegmentCards() {
+function renderSensitivityAndSegments() {
+  const rows = state.analysis?.elasticity_sensitivity || [];
+  $("sensitivityTbody").innerHTML = rows
+    .map(
+      (r) => `
+      <tr>
+        <td><strong>${r.label}</strong></td>
+        <td class="num">${r.elasticity.toFixed(2)}</td>
+        <td class="num">${r.monthly_churn_pct}%</td>
+        <td class="num">${r.annual_retention_pct}%</td>
+        <td class="num pos">${r.blended_gm_pct}%</td>
+        <td class="num">${fmtMoney(r.total_arr)}</td>
+      </tr>`
+    )
+    .join("");
+
   const segs = state.analysis?.forensics?.segment_summary || [];
   $("segmentCards").innerHTML = segs
     .map(
       (s) => `
       <div class="segment-box">
-        <h4>${s.segment} (${s.count} accts)</h4>
-        <div class="segment-stat"><span>Monthly Revenue</span><strong>${fmtMoney(s.mrr)}</strong></div>
-        <div class="segment-stat"><span>Segment GM %</span><strong>${s.gross_margin_pct}%</strong></div>
-        <div class="segment-stat"><span>Avg CAC</span><strong>${fmtMoney(s.avg_cac)}</strong></div>
-        <div class="segment-stat"><span>Toxic Bleeders</span><strong style="color:${s.toxic_count > 0 ? "var(--coral)" : "var(--mint)"}">${s.toxic_count}</strong></div>
+        <h4>${s.segment} (${s.count})</h4>
+        <div class="segment-stat"><span>MRR</span><strong>${fmtMoney(s.mrr)}</strong></div>
+        <div class="segment-stat"><span>GM %</span><strong>${s.gross_margin_pct}%</strong></div>
+        <div class="segment-stat"><span>Toxic</span><strong style="color:${s.toxic_count > 0 ? "var(--rose)" : "var(--emerald)"}">${s.toxic_count}</strong></div>
       </div>`
     )
     .join("");
@@ -823,10 +881,10 @@ function renderStressTab() {
   if (!st || !st.scenarios?.length) return;
   const scenarios = st.scenarios;
   const colors = {
-    status_quo: "#7c879d",
-    active: "#0284c7",
-    pareto: "#4338ca",
-    black_swan: "#e11d48",
+    status_quo: "#6b768d",
+    active: "#06b6d4",
+    pareto: "#10b981",
+    black_swan: "#f43f5e",
   };
 
   const canvas = $("stressCanvas");
@@ -842,11 +900,9 @@ function renderStressTab() {
   const xOf = (m) => pad.left + (m / Math.max(1, months.length - 1)) * plotW;
   const yOf = (v) => pad.top + (1 - (v - minY) / Math.max(1, maxY - minY)) * plotH;
 
-  ctx.save();
-  ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
   ctx.font = "11px JetBrains Mono, monospace";
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   for (let i = 0; i <= 4; i++) {
     const val = minY + ((maxY - minY) * i) / 4;
     ctx.beginPath();
@@ -856,12 +912,11 @@ function renderStressTab() {
     ctx.textAlign = "right";
     ctx.fillText(fmtShortAxis(val), pad.left - 8, yOf(val) + 4);
   }
-  ctx.restore();
 
   if (minY < 0 && maxY > 0) {
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "rgba(225, 29, 72, 0.50)";
+    ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
     ctx.beginPath();
     ctx.moveTo(pad.left, yOf(0));
     ctx.lineTo(w - pad.right, yOf(0));
@@ -876,23 +931,21 @@ function renderStressTab() {
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = colors[sc.id] || "#1e2433";
+    ctx.strokeStyle = colors[sc.id] || "#fff";
     ctx.lineWidth = sc.id === "pareto" || sc.id === "active" ? 2.6 : 2.0;
     ctx.stroke();
 
-    ctx.fillStyle = colors[sc.id] || "#1e2433";
+    ctx.fillStyle = colors[sc.id] || "#fff";
     ctx.font = "bold 11px Inter, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(`\u25CF ${sc.label}`, pad.left + idx * 175, 14);
   });
 
-  ctx.fillStyle = "#7c879d";
+  ctx.fillStyle = "#6b768d";
   ctx.font = "11px JetBrains Mono, monospace";
   ctx.textAlign = "center";
   months.forEach((m, i) => {
-    if (i % 4 === 0 || i === months.length - 1) {
-      ctx.fillText(`M${m}`, xOf(m), h - 8);
-    }
+    if (i % 4 === 0 || i === months.length - 1) ctx.fillText(`M${m}`, xOf(m), h - 8);
   });
 
   state.hoverPoints.stress = months.map((m, i) => ({
@@ -926,10 +979,80 @@ function renderAll() {
   drawLorenzChart();
   renderAccountsTable();
   drawParetoChart();
-  renderSegmentCards();
+  renderSensitivityAndSegments();
 }
 
-/* ==================== INTERACTIVE HOVER TOOLTIPS (ALL 6 CHARTS) ==================== */
+/* ==================== GUIDED 4-STEP TOUR ==================== */
+
+const TOUR_STEPS = [
+  {
+    step: "STEP 1 OF 4 · BLEED",
+    tab: "warroom",
+    focusId: "tourStep1",
+    title: "See the Monthly Margin Bleed",
+    body: "Look at the Executive Money Summary: flat-tier pricing leaves power users costing more in LLM/GPU/support than they pay in MRR.",
+  },
+  {
+    step: "STEP 2 OF 4 · CAUSE",
+    tab: "forensics",
+    focusId: "tourStep2",
+    title: "Pinpoint Negative-Margin Customers & COGS Split",
+    body: "In the Whale Bleed table, red accounts have negative margin. Click any row to inspect its exact LLM, GPU, and Support cost breakdown.",
+  },
+  {
+    step: "STEP 3 OF 4 · FIX",
+    tab: "pricing",
+    focusId: "tourStep3",
+    title: "Simulate Usage Caps & Elasticity Sensitivity",
+    body: "The Pareto Pricing simulator tests 27 combinations across low/mid/high elasticity and explains WHY the green point maximizes margin + EV.",
+  },
+  {
+    step: "STEP 4 OF 4 · MONEY SAVED",
+    tab: "warroom",
+    focusId: "applyOptimalBtn",
+    title: "Apply Fix & Export Board Memo PDF",
+    body: "Click 'Apply Recommended Fix' to jump survival & gross margin, then click 'Board Memo PDF' to export a 2-page shareable investor report.",
+  },
+];
+
+function switchTab(tabName) {
+  document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => {
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+  $(`tab-${tabName}`).classList.add("active");
+  if (tabName === "stress") runStressTest();
+  else setTimeout(renderAll, 20);
+}
+
+function showTourStep(idx) {
+  document.querySelectorAll(".tour-highlight").forEach((el) => el.classList.remove("tour-highlight"));
+  if (idx < 0 || idx >= TOUR_STEPS.length) {
+    $("tourCard").hidden = true;
+    return;
+  }
+  state.tourStep = idx;
+  const spec = TOUR_STEPS[idx];
+  switchTab(spec.tab);
+  $("tourStepLabel").textContent = spec.step;
+  $("tourTitle").textContent = spec.title;
+  $("tourBody").textContent = spec.body;
+  $("tourPrevBtn").disabled = idx === 0;
+  $("tourNextBtn").textContent = idx === TOUR_STEPS.length - 1 ? "Finish Tour ✓" : "Next →";
+  $("tourCard").hidden = false;
+
+  setTimeout(() => {
+    const target = $(spec.focusId);
+    if (target) {
+      target.classList.add("tour-highlight");
+      target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, 60);
+}
+
+/* ==================== INTERACTIVE HOVER TOOLTIPS ==================== */
 
 function attachCanvasHover(canvasId, tooltipId, handler) {
   const canvas = $(canvasId);
@@ -970,11 +1093,10 @@ function bindTooltips() {
   });
 
   attachCanvasHover("tornadoCanvas", "tornadoTooltip", (_mx, my) => {
-    const boxes = state.hoverPoints.tornado;
-    const hit = boxes.find((b) => my >= b.y1 - 4 && my <= b.y2 + 4);
+    const hit = state.hoverPoints.tornado.find((b) => my >= b.y1 - 4 && my <= b.y2 + 4);
     if (!hit) return null;
     const r = hit.row;
-    return `<strong>${r.lever}</strong><br>Upside: +${fmtMoney(r.ev_upside)}<br>Downside: ${fmtMoney(r.ev_downside)}<br>Total Swing: ${fmtMoney(r.total_swing)}`;
+    return `<strong>${r.lever}</strong><br>Upside: +${fmtMoney(r.ev_upside)}<br>Downside: ${fmtMoney(r.ev_downside)}<br>Swing: ${fmtMoney(r.total_swing)}`;
   });
 
   attachCanvasHover("scatterCanvas", "scatterTooltip", (mx, my) => {
@@ -984,7 +1106,7 @@ function bindTooltips() {
       if (d < bestD) { bestD = d; best = p.acct; }
     }
     if (!best) return null;
-    return `<strong>${best.account_name}</strong> (${best.cohort})<br>MRR: ${fmtMoney(best.mrr_eff)} · COGS: ${fmtMoney(best.cogs_eff)}<br>Margin: ${fmtMoney(best.contrib_margin)} (${best.margin_pct}%)`;
+    return `<strong>${best.account_name}</strong><br>MRR: ${fmtMoney(best.mrr_eff)} · COGS: ${fmtMoney(best.cogs_eff)}<br>Margin: ${fmtMoney(best.contrib_margin)} (${best.margin_pct}%)`;
   });
 
   attachCanvasHover("lorenzCanvas", "lorenzTooltip", (mx, my) => {
@@ -994,7 +1116,7 @@ function bindTooltips() {
       if (d < bestD) { bestD = d; best = p.pt; }
     }
     if (!best) return null;
-    return `Bottom <strong>${best.pop_pct}%</strong> of accounts<br>Generate <strong>${best.rev_pct}%</strong> of revenue`;
+    return `Bottom <strong>${best.pop_pct}%</strong> accounts<br>Generate <strong>${best.rev_pct}%</strong> ARR`;
   });
 
   attachCanvasHover("paretoCanvas", "paretoTooltip", (mx, my) => {
@@ -1004,7 +1126,7 @@ function bindTooltips() {
       if (d < bestD) { bestD = d; best = p.pt; }
     }
     if (!best) return null;
-    return `<strong>${best.label}</strong> (click to apply)<br>GM: ${best.blended_gm_pct}% · Toxic: ${best.toxic_count}<br>24m ARR: ${fmtMoney(best.forward_arr || best.total_arr)}<br>24m EV: ${fmtMoney(best.implied_ev)} (${best.implied_multiple}x)`;
+    return `<strong>${best.label}</strong> (click to apply)<br>GM: ${best.blended_gm_pct}% · Toxic: ${best.toxic_count}<br>24m EV: ${fmtMoney(best.implied_ev)} (${best.implied_multiple}x)`;
   });
 
   $("paretoCanvas").addEventListener("click", (e) => {
@@ -1033,11 +1155,11 @@ function bindTooltips() {
       if (d < bestDist) { bestDist = d; best = p; }
     }
     if (bestDist > 26) return null;
-    return `<strong>Month ${best.month} Cash (P50)</strong><br>` + best.rows.map((r) => `${r.label}: ${fmtMoney(r.val)}`).join("<br>");
+    return `<strong>Month ${best.month} Cash</strong><br>` + best.rows.map((r) => `${r.label}: ${fmtMoney(r.val)}`).join("<br>");
   });
 }
 
-/* ==================== 2-STEP SMART UPLOAD & MAPPER ==================== */
+/* ==================== SMART UPLOAD & CONFIRM PREVIEW ==================== */
 
 function populateMappingSelect(selectId, columns, detectedValue, required = false) {
   const sel = $(selectId);
@@ -1057,10 +1179,20 @@ function populateMappingSelect(selectId, columns, detectedValue, required = fals
   sel.value = detectedValue && columns.includes(detectedValue) ? detectedValue : (required ? columns[0] : "__NONE__");
 }
 
+function renderUploadPreviewTable(columns, rows) {
+  const cols = columns.slice(0, 6);
+  const head = cols.map((c) => `<th>${c}</th>`).join("");
+  const body = rows
+    .map((r) => `<tr>${cols.map((c) => `<td>${String(r[c] ?? "").slice(0, 28)}</td>`).join("")}</tr>`)
+    .join("");
+  $("uploadPreviewTable").innerHTML = `<table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
 async function inspectPrimaryFile(file) {
   if (!file) return;
   state.pendingFile = file;
-  $("uploadStatus").style.color = "var(--royal)";
+  $("uploadErrorBox").hidden = true;
+  $("uploadStatus").style.color = "var(--indigo-bright)";
   $("uploadStatus").textContent = "Inspecting columns...";
 
   const fd = new FormData();
@@ -1068,13 +1200,14 @@ async function inspectPrimaryFile(file) {
   const res = await fetch("/api/inspect-upload", { method: "POST", body: fd });
   const data = await res.json();
   if (!res.ok) {
-    $("uploadStatus").style.color = "var(--coral)";
-    $("uploadStatus").textContent = data.detail || "Could not read file.";
+    $("uploadStatus").textContent = "";
+    $("uploadErrorBox").hidden = false;
+    $("uploadErrorBox").innerHTML = `<strong>Could not read file:</strong> ${data.detail || "Invalid CSV/Excel"}<br><small>Example valid format: <code>Customer,Monthly_Revenue,Usage_Units,COGS</code> with row <code>Acme AI,1200,950000,1450</code>.</small>`;
     return;
   }
 
   $("uploadStatus").textContent = "";
-  $("inspectMeta").textContent = `${data.filename} · ${data.row_count} rows · ${data.raw_columns.length} columns detected`;
+  $("inspectMeta").textContent = `${data.filename} · ${data.row_count} rows · Confirm detected columns below`;
 
   const det = data.detected_columns || {};
   populateMappingSelect("mapAccount", data.raw_columns, det.account_name, false);
@@ -1085,6 +1218,7 @@ async function inspectPrimaryFile(file) {
   populateMappingSelect("mapSegment", data.raw_columns, det.segment, false);
   populateMappingSelect("mapChurned", data.raw_columns, det.churned, false);
 
+  renderUploadPreviewTable(data.raw_columns, data.preview_rows || []);
   $("secondaryFileInput").value = "";
   $("totalMonthlyCogsInput").value = "";
   $("avgCacInput").value = "";
@@ -1094,7 +1228,7 @@ async function inspectPrimaryFile(file) {
 
 async function submitMappedUpload() {
   if (!state.pendingFile) return;
-  $("uploadStatus").style.color = "var(--royal)";
+  $("uploadStatus").style.color = "var(--indigo-bright)";
   $("uploadStatus").textContent = "Running forensic unit-economics pipeline...";
 
   const fd = new FormData();
@@ -1110,18 +1244,16 @@ async function submitMappedUpload() {
 
   const totalCogs = $("totalMonthlyCogsInput").value.trim();
   if (totalCogs !== "") fd.append("total_monthly_cogs", totalCogs);
-
   const avgCac = $("avgCacInput").value.trim();
   if (avgCac !== "") fd.append("avg_cac_override", avgCac);
-
   const secFile = $("secondaryFileInput").files[0];
   if (secFile) fd.append("secondary_file", secFile);
 
   const res = await fetch("/api/upload-csv", { method: "POST", body: fd });
   const data = await res.json();
   if (!res.ok) {
-    $("uploadStatus").style.color = "var(--coral)";
-    $("uploadStatus").textContent = data.detail || "Upload failed";
+    $("uploadStatus").style.color = "var(--rose)";
+    $("uploadStatus").textContent = `${data.detail || "Upload failed"} — Example MRR values: 45000 or ₹45,000`;
     return;
   }
 
@@ -1144,31 +1276,46 @@ async function submitMappedUpload() {
   resetStrategicSliders();
   await fetchPresets(false);
 
-  $("uploadStatus").style.color = "var(--mint)";
+  $("uploadStatus").style.color = "var(--emerald)";
   $("uploadStatus").textContent = `Loaded ${data.row_count} accounts!`;
   setTimeout(() => {
     $("uploadModal").hidden = true;
     runAnalysis();
     showToast(`Audited ${data.row_count} accounts from ${data.dataset_name}`);
-  }, 350);
+  }, 300);
 }
 
-/* ==================== EVENTS & ACTIONS ==================== */
+/* ==================== EVENTS ==================== */
 
 function bindEvents() {
-  document.querySelectorAll(".nav-pill[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".nav-pill[data-tab]").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      const target = $(`tab-${btn.dataset.tab}`);
-      target.classList.add("active");
-      if (btn.dataset.tab === "stress") {
-        runStressTest();
+  document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll("#whaleTable th.sortable").forEach((th) => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.sort;
+      if (state.sortCol === col) {
+        state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
       } else {
-        setTimeout(renderAll, 20);
+        state.sortCol = col;
+        state.sortDir = col === "account_name" || col === "plan" ? "asc" : "asc";
       }
+      renderAccountsTable();
     });
+  });
+
+  $("loadSampleBtn").addEventListener("click", async () => {
+    state.customRows = null;
+    state.datasetName = null;
+    state.dataQuality = null;
+    state.presetId = "apex_ai";
+    localStorage.removeItem(STORAGE_KEY);
+    await fetchPresets(true);
+    resetStrategicSliders();
+    logEvent("sample_audit_run");
+    await runAnalysis();
+    showToast("Loaded 200-customer AI-SaaS Sample Dataset");
   });
 
   $("presetSelect").addEventListener("change", async (e) => {
@@ -1195,7 +1342,7 @@ function bindEvents() {
     await fetchPresets(true);
     resetStrategicSliders();
     await runAnalysis();
-    showToast("Cleared custom ledger");
+    showToast("Reverted to Sample Dataset");
   });
 
   $("currencyToggle").querySelectorAll("button").forEach((btn) => {
@@ -1219,7 +1366,7 @@ function bindEvents() {
     });
   });
 
-  ["priceLift", "overageCap", "elasticity", "cogsRed", "cacRed", "churnRed", "expansionLift", "startingCash", "fixedOpex", "newLogos", "macroVol"].forEach((id) => {
+  ["priceLift", "overageCap", "overageRate", "elasticity", "cogsRed", "churnRed", "expansionLift", "startingCash", "fixedOpex", "newLogos", "macroVol"].forEach((id) => {
     $(id).addEventListener("input", scheduleAnalysis);
   });
 
@@ -1239,7 +1386,7 @@ function bindEvents() {
     updateSliderReadouts();
     runAnalysis();
     if ($("tab-stress").classList.contains("active")) runStressTest();
-    showToast(`Applied Pareto Optimal (${rec.label})`);
+    showToast(`Applied Recommended Fix (${rec.label})`);
   });
 
   $("copySummaryBtn").addEventListener("click", async () => {
@@ -1247,25 +1394,25 @@ function bindEvents() {
     if (!d) return;
     const s = d.forensics.summary;
     const k = d.montecarlo.kpis;
-    const rec = d.pareto?.recommended;
+    const rec = d.pareto?.recommended || {};
     const text = [
-      `UnitVector Audit — ${d.dataset_name} (${d.currency})`,
-      `• Active ARR: ${fmtMoney(s.total_arr)} | Gross Margin: ${s.blended_gm_pct}%`,
-      `• Annual Whale Bleed: ${fmtMoney(s.annual_bleed)} across ${s.toxic_count} negative-margin accounts`,
-      `• 24m Cash Survival: ${k.survival_probability_pct}% (${k.median_runway_label})`,
-      `• Implied EV (P50): ${fmtMoney(k.implied_ev_p50)} (${k.implied_multiple_p50}x EV/ARR) | Rule of 40: ${k.rule_of_40}%`,
-      rec ? `• Pareto Optimal Pricing: ${rec.label} -> ${rec.blended_gm_pct}% GM | ${fmtMoney(rec.implied_ev)} 24m EV` : "",
-    ].filter(Boolean).join("\n");
+      `UnitVector Margin Audit — ${d.dataset_name} (${d.is_sample_data ? "Sample Data" : "Uploaded Ledger"})`,
+      `• Monthly Bleed: ${fmtMoney(s.monthly_bleed)}/mo across ${s.toxic_count} negative-margin accounts`,
+      `• Margin Today vs Fix: ${s.baseline_gm_pct}% -> ${rec.blended_gm_pct || s.blended_gm_pct}%`,
+      `• Annualised Savings: ${fmtMoney(d.annualized_savings)}/yr`,
+      `• Runway: ${k.plain_english_survival}`,
+      `• Implied EV (P50): ${fmtMoney(k.implied_ev_p50)} (${k.implied_multiple_p50}x EV/ARR)`,
+    ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      showToast("Copied investor summary to clipboard!");
+      showToast("Copied investor summary!");
     } catch (_e) {
       showToast("Summary ready");
     }
   });
 
   $("exportPdfBtn").addEventListener("click", async () => {
-    showToast("Generating Boardroom PDF Memo...");
+    showToast("Generating Board Memo PDF...");
     const res = await fetch("/api/export-pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1293,7 +1440,7 @@ function bindEvents() {
 
   $("exportToxicCsvBtn").addEventListener("click", () => {
     const accts = state.analysis?.forensics?.accounts || [];
-    const header = ["account_id", "account_name", "segment", "plan", "mrr_eff", "cogs_eff", "contrib_margin", "margin_pct", "payback_months", "cohort"];
+    const header = ["account_id", "account_name", "plan", "mrr_eff", "cogs_llm_eff", "cogs_gpu_eff", "cogs_support_eff", "contrib_margin", "margin_pct", "cohort"];
     const lines = [header.join(",")].concat(
       accts.map((a) => header.map((k) => `"${String(a[k] ?? "").replace(/"/g, '""')}"`).join(","))
     );
@@ -1310,8 +1457,10 @@ function bindEvents() {
   $("cohortFilter").addEventListener("change", renderAccountsTable);
   $("rerunStressBtn").addEventListener("click", runStressTest);
 
+  // Upload & Stripe modals
   $("openUploadBtn").addEventListener("click", () => {
     $("uploadStatus").textContent = "";
+    $("uploadErrorBox").hidden = true;
     $("uploadStep1").hidden = false;
     $("uploadStep2").hidden = true;
     $("csvFileInput").value = "";
@@ -1326,13 +1475,21 @@ function bindEvents() {
   $("confirmUploadBtn").addEventListener("click", submitMappedUpload);
   $("browseFileLink").addEventListener("click", () => $("csvFileInput").click());
   $("csvFileInput").addEventListener("change", (e) => inspectPrimaryFile(e.target.files[0]));
-  $("downloadSampleLink").addEventListener("click", (e) => {
+  $("downloadStripeLink").addEventListener("click", (e) => {
     e.preventDefault();
-    window.location.href = `/api/sample-csv/${state.presetId}?currency=${state.currency}`;
+    window.location.href = `/api/sample-csv/stripe`;
+  });
+  $("downloadRazorpayLink").addEventListener("click", (e) => {
+    e.preventDefault();
+    window.location.href = `/api/sample-csv/razorpay`;
   });
   $("downloadMinimalLink").addEventListener("click", (e) => {
     e.preventDefault();
     window.location.href = `/api/sample-csv/minimal?currency=${state.currency}`;
+  });
+  $("downloadSampleLink").addEventListener("click", (e) => {
+    e.preventDefault();
+    window.location.href = `/api/sample-csv/${state.presetId}?currency=${state.currency}`;
   });
 
   const dz = $("dropzone");
@@ -1347,13 +1504,46 @@ function bindEvents() {
     if (e.dataTransfer.files.length) inspectPrimaryFile(e.dataTransfer.files[0]);
   });
 
-  $("closeAccountBtn").addEventListener("click", () => ($("accountModal").hidden = true));
+  $("openStripeBtn").addEventListener("click", () => ($("stripeModal").hidden = false));
+  $("closeStripeBtn").addEventListener("click", () => ($("stripeModal").hidden = true));
+  $("stripeUseCsvBtn").addEventListener("click", () => {
+    $("stripeModal").hidden = true;
+    $("openUploadBtn").click();
+  });
+
+  // Drawer
+  $("closeAccountBtn").addEventListener("click", closeAccountDrawer);
+  $("drawerBackdrop").addEventListener("click", closeAccountDrawer);
   $("acctModalApplyCapBtn").addEventListener("click", () => {
     $("overageCap").value = 85;
     updateSliderReadouts();
-    $("accountModal").hidden = true;
+    closeAccountDrawer();
     runAnalysis();
     showToast("Simulated P85 Usage Cap");
+  });
+
+  // Guided Tour
+  $("startTourBtn").addEventListener("click", () => showTourStep(0));
+  $("tourSkipBtn").addEventListener("click", () => showTourStep(-1));
+  $("tourPrevBtn").addEventListener("click", () => showTourStep(state.tourStep - 1));
+  $("tourNextBtn").addEventListener("click", () => {
+    if (state.tourStep >= TOUR_STEPS.length - 1) {
+      logEvent("tour_completed");
+      showTourStep(-1);
+      showToast("Tour complete — try clicking Apply Recommended Fix!");
+    } else {
+      showTourStep(state.tourStep + 1);
+    }
+  });
+
+  // Keyboard accessibility: Escape closes modals/drawers/tour
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      $("uploadModal").hidden = true;
+      $("stripeModal").hidden = true;
+      closeAccountDrawer();
+      showTourStep(-1);
+    }
   });
 
   window.addEventListener("resize", () => {
@@ -1362,13 +1552,25 @@ function bindEvents() {
   });
 }
 
+setInterval(() => {
+  if (!document.hidden) fetch("/api/ping").catch(() => {});
+}, 240000);
+
 (async function init() {
+  await waitForBackend();
   bindEvents();
   bindTooltips();
+  logEvent("page_view");
 
   const params = new URLSearchParams(window.location.search);
   const qPreset = params.get("preset");
-  if (qPreset && ["apex_ai", "paypulse", "scalegrid"].includes(qPreset)) {
+  const wantSample = params.get("sample") === "1";
+  const wantTour = params.get("tour") === "1";
+
+  if (wantSample) {
+    state.presetId = "apex_ai";
+    logEvent("sample_audit_run");
+  } else if (qPreset && ["apex_ai", "paypulse", "scalegrid"].includes(qPreset)) {
     state.presetId = qPreset;
   } else {
     try {
@@ -1384,4 +1586,5 @@ function bindEvents() {
 
   await fetchPresets(!state.customRows);
   await runAnalysis();
+  if (wantTour) showTourStep(0);
 })();

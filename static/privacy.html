@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UnitVector — Data Privacy &amp; Zero-Egress Architecture</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    .hero-block { margin-bottom: 24px; }
+    .hero-block h1 { font-size: clamp(26px, 3.6vw, 38px); letter-spacing: -0.03em; margin: 10px 0 8px; }
+    .hero-block p { color: var(--text-secondary); max-width: 68ch; font-size: 14.5px; margin: 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .panel-card h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.01em; }
+    .panel-card p, .panel-card li { color: var(--text-secondary); font-size: 13.5px; }
+    .panel-card ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+    .status-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 10px;
+      padding: 14px 16px; margin-top: 12px;
+    }
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.16); color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+    }
+    .btn-danger:hover { background: rgba(244, 63, 94, 0.28); color: #fff; }
+    .confirm-msg {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+      font-size: 12.5px; display: none;
+    }
+    .confirm-msg.show { display: block; background: var(--emerald-soft); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-nav">
+    <a href="/" class="brand-link">
+      <span class="brand-badge">UV</span>
+      <span>UnitVector</span>
+    </a>
+    <nav class="nav-center" aria-label="Primary navigation">
+      <a href="/">Product</a>
+      <a href="/app">Live Workspace</a>
+      <a href="/pitch">Investor Pitch</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/privacy" class="active">Data Privacy</a>
+    </nav>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a href="/app?sample=1" class="btn btn-primary">Live Demo &rarr;</a>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <section class="hero-block">
+      <span class="pill-sample">ZERO-EGRESS · IN-MEMORY PROCESSING · NO LEDGER RETENTION</span>
+      <h1>Your billing CSVs never hit a third-party model or persistent server disk.</h1>
+      <p>
+        UnitVector computes customer unit economics, Pareto pricing curves, and 4,000 Monte Carlo cash paths
+        deterministically in Python on the active request — with zero external LLM API calls on your ledger.
+      </p>
+    </section>
+
+    <section class="grid-2">
+      <article class="panel-card">
+        <h2>1. In-Memory Request Processing</h2>
+        <p>When you upload a CSV or Excel file via <code>/api/upload-csv</code> or run <code>/api/analyze</code>:</p>
+        <ul>
+          <li>Columns are normalized inside FastAPI RAM and immediately returned as JSON to your browser tab.</li>
+          <li>The server writes <strong>zero customer rows</strong> and <strong>zero financial ledgers</strong> to disk or database.</li>
+          <li>Once your request finishes, Python memory for that CSV upload is garbage-collected.</li>
+        </ul>
+      </article>
+
+      <article class="panel-card">
+        <h2>2. Zero-Egress Guarantee</h2>
+        <p>Unlike AI wrapper dashboards that ship customer names and MRR into external LLM endpoints:</p>
+        <ul>
+          <li>No uploaded CSV rows are ever sent to OpenAI, Anthropic, Google, or third-party telemetry SDKs.</li>
+          <li>No tracking cookies, ad pixels, or session replay scripts are loaded on any UnitVector page.</li>
+          <li>PDF board memos are rendered locally using pure Python vector geometry (<code>fpdf2</code>).</li>
+        </ul>
+      </article>
+
+      <article class="panel-card">
+        <h2>3. What Is Actually Stored (Honest Breakdown)</h2>
+        <ul>
+          <li><strong>Customer CSVs:</strong> Nothing stored server-side by default. Optional single-session cache lives strictly in your own browser <code>localStorage</code> (<span class="mono">unitvector_custom_ledger_v1</span>) so page reloads do not lose your upload.</li>
+          <li><strong>Aggregate Product Counters:</strong> Anonymous integer totals in SQLite (<span class="mono">page_views</span>, <span class="mono">sample_audits_run</span>, <span class="mono">csv_uploads</span>, <span class="mono">pdf_exports</span>) — no IP addresses, emails, or user agents.</li>
+          <li><strong>Waitlist / Design Partner Form:</strong> Stored in SQLite only when you explicitly submit your name and work email on <a href="/pitch#waitlist" style="color:var(--indigo-bright)">/pitch#waitlist</a>.</li>
+        </ul>
+      </article>
+
+      <article class="panel-card">
+        <h2>4. Single-Session Architecture &amp; Controls</h2>
+        <p>
+          Today, UnitVector operates as a <strong>Single-Session Demo (No Login Required)</strong> — we do not
+          require OAuth or store user accounts. Read-only Stripe/Razorpay direct sync is listed on our roadmap
+          and not active yet.
+        </p>
+        <div class="status-box">
+          <div>
+            <div style="font-weight:600;font-size:13px">Browser Session Cache</div>
+            <div class="mono" style="color:var(--text-muted)" id="cacheStatus">Checking browser storage&hellip;</div>
+          </div>
+          <button type="button" class="btn btn-danger" id="deleteDataBtn">Delete My Data</button>
+        </div>
+        <div class="confirm-msg" id="deleteConfirm" role="status" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section class="panel-card">
+      <h2>Self-Host on Your Own VPC</h2>
+      <p style="margin-bottom:12px">
+        For strict enterprise compliance, UnitVector runs cleanly offline inside your own container or laptop with zero outbound network access:
+      </p>
+      <pre class="mono" style="background:var(--bg-input);border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;color:#cbd5e1;margin:0">git clone https://github.com/runabh1/unit-vector.git &amp;&amp; cd unit-vector
+pip install -r requirements.txt
+uvicorn app:app --host 127.0.0.1 --port 8080</pre>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>UnitVector &middot; Prototype (Single-Session Demo) &middot; Open-Source Engine</span>
+    <div style="display:flex;gap:16px">
+      <a href="/app?sample=1">Workspace</a>
+      <a href="/pitch">Pitch</a>
+      <a href="/pricing">Pricing</a>
+      <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = "unitvector_custom_ledger_v1";
+    const statusEl = document.getElementById("cacheStatus");
+    const confirmEl = document.getElementById("deleteConfirm");
+
+    function refreshStorageState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          statusEl.textContent = "Clean: 0 bytes cached in browser localStorage.";
+        } else {
+          const kb = (raw.length / 1024).toFixed(1);
+          statusEl.textContent = `Cached custom ledger present (${kb} KB in localStorage).`;
+        }
+      } catch (e) {
+        statusEl.textContent = "Browser localStorage is unavailable or blocked.";
+      }
+    }
+
+    document.getElementById("deleteDataBtn").addEventListener("click", () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        sessionStorage.clear();
+      } catch (_) {}
+      refreshStorageState();
+      confirmEl.textContent = "Cleared local browser CSV cache and session storage. Nothing was stored server-side for uploaded CSVs.";
+      confirmEl.classList.add("show");
+    });
+
+    refreshStorageState();
+    fetch("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_name: "page_view", page: "/privacy" })
+    }).catch(() => {});
+  </script>
+</body>
+</html>

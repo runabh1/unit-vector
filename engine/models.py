@@ -18,7 +18,7 @@ class SimulationLevers(BaseModel):
         100.0, ge=25.0, le=100.0, description="Percentile above which usage overage billing kicks in (100 = disabled)"
     )
     overage_capture_rate: float = Field(
-        0.65, ge=0.0, le=1.5, description="Fraction of excess variable cost recovered + margin via usage tier"
+        0.72, ge=0.0, le=1.5, description="Fraction of excess variable cost recovered + margin via usage tier"
     )
     price_elasticity: float = Field(
         0.35, ge=0.0, le=1.5, description="Churn sensitivity to effective price increase"

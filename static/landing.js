@@ -53,6 +53,7 @@
             fixed_opex_monthly: d.fixed_opex_monthly,
             new_logos_monthly: d.new_logos_monthly,
             price_elasticity: d.price_elasticity,
+            overage_capture_rate: 0.72,
             n_simulations: 1200,
           },
         }),
@@ -61,10 +62,11 @@
       const data = await res.json();
       const s = data.forensics.summary;
       const rec = data.pareto.recommended || {};
+      const fixGm = rec.blended_gm_pct ?? s.blended_gm_pct;
 
-      document.getElementById("pvBleed").textContent = `${fmtMoney(s.monthly_bleed)}/mo`;
+      document.getElementById("pvBleed").textContent = `${fmtMoney(s.baseline_monthly_bleed)}/mo`;
       document.getElementById("pvToxic").textContent = `${s.toxic_count} / ${s.account_count}`;
-      document.getElementById("pvMargin").textContent = `${s.baseline_gm_pct}% \u2192 ${rec.blended_gm_pct || s.blended_gm_pct}%`;
+      document.getElementById("pvMargin").textContent = `${s.baseline_gm_pct.toFixed(1)}% \u2192 ${Number(fixGm).toFixed(1)}%`;
       document.getElementById("pvSavings").textContent = `${fmtMoney(data.annualized_savings)}/yr`;
       document.getElementById("pvPlain").textContent = data.montecarlo.kpis.plain_english_survival;
     } catch (_e) {}
@@ -77,7 +79,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ event_name: "page_view", page: "/" }),
       });
-      const res = await fetch("/api/stats");
+      const res = await fetch(`/api/stats?t=${Date.now()}`, { cache: "no-store" });
       const stats = await res.json();
       document.getElementById("liveAuditCounter").textContent =
         `Sample audits run: ${stats.sample_audits_run} · Waitlist: ${stats.waitlist_signups}`;

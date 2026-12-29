@@ -241,10 +241,14 @@ def test_waitlist_and_analytics_events_persistence() -> None:
     assert payload["stored"] is True
     assert payload["id"] >= 1
 
-    updated_stats = client.get("/api/stats").json()
+    stats_res = client.get("/api/stats")
+    assert "no-store" in stats_res.headers.get("cache-control", "")
+    updated_stats = stats_res.json()
     assert updated_stats["sample_audits_run"] == 1
     assert updated_stats["waitlist_signups"] == 1
-    assert client.get("/api/waitlist/count").json()["count"] == 1
+    wl_count_res = client.get("/api/waitlist/count")
+    assert "no-store" in wl_count_res.headers.get("cache-control", "")
+    assert wl_count_res.json()["count"] == 1
 
 
 def test_end_to_end_sample_audit_walkthrough() -> None:

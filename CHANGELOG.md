@@ -2,6 +2,11 @@
 
 All notable changes for transforming **UnitVector** into an investor-grade AI-SaaS margin forensics prototype.
 
+## Post-Launch Polish — Cross-Page Consistency & Caching Fixes
+- Aligned `"Margin Today -> After Fix"` (`38.7% -> 60.3%` on `apex_ai` sample) across `/`, `/app`, and `/pitch` by standardizing `overage_capture_rate` (`0.72`) in `engine/models.py`, `static/landing.js`, and `static/pitch.html`, and adding an `INR / USD` toggle to `/pitch`.
+- Removed the silent `100`-row cap in the Whale Bleed table (`static/app.js` / `static/index.html`) so all `200` accounts render directly with a live `Showing 200 of 200 accounts` counter badge.
+- Added explicit `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` headers on `/api/stats` and `/api/waitlist/count` in `app.py` plus `{ cache: "no-store" }` cache-busted fetches on `/` and `/pitch`, and logged `sample_audit_run` consistently on initial sample `/app` loads.
+
 ## Phase 1 — First 10 Seconds (Landing Page, 200-Account Sample, Guided Tour & Cold-Start Loader)
 - Updated `engine/datasets.py` (`apex_ai` preset) to 200 synthetic AI-SaaS customers explicitly labeled **`Sample Data`** with realistic heavy-tail LLM/GPU power users and negative-margin bleed.
 - Rebuilt `/` (`static/landing.html`, `static/landing.css`, `static/landing.js`) around the core value proposition: *"Your best customers might be your biggest losses"*, with direct `Launch Live Demo` (`/app?sample=1`) and `See a Sample Audit` (`/app?sample=1&tour=1`) CTAs plus a live computed preview card and `₹ INR` / `$ USD` toggle.

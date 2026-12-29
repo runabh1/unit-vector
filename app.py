@@ -395,9 +395,12 @@ async def join_waitlist(req: WaitlistRequest) -> dict[str, Any]:
 
 
 @app.get("/api/waitlist/count")
-async def waitlist_count() -> dict[str, int]:
+async def waitlist_count() -> JSONResponse:
     stats = get_stats()
-    return {"count": stats["waitlist_signups"]}
+    return JSONResponse(
+        {"count": stats["waitlist_signups"]},
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
+    )
 
 
 @app.post("/api/events")
@@ -406,8 +409,11 @@ async def log_event(req: AnalyticsEventRequest) -> dict[str, Any]:
 
 
 @app.get("/api/stats")
-async def public_stats() -> dict[str, int]:
-    return get_stats()
+async def public_stats() -> JSONResponse:
+    return JSONResponse(
+        get_stats(),
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
+    )
 
 
 @app.post("/api/stress-test")

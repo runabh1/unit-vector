@@ -726,7 +726,13 @@ function renderAccountsTable() {
     return (Number(va || 0) - Number(vb || 0)) * dir;
   });
 
-  const rows = filtered.slice(0, 100);
+  const rows = filtered.slice(0, 500);
+  const badge = $("tableCountBadge");
+  if (badge) {
+    badge.textContent = filtered.length === accts.length
+      ? `Showing ${rows.length} of ${accts.length} accounts`
+      : `Showing ${rows.length} of ${filtered.length} matching (${accts.length} total)`;
+  }
   const statusOf = (a) => {
     if (a.contrib_margin < 0) return ["status-red", "Negative"];
     if (a.margin_pct < 40) return ["status-amber", "Squeezed"];
@@ -1572,6 +1578,7 @@ setInterval(() => {
     logEvent("sample_audit_run");
   } else if (qPreset && ["apex_ai", "paypulse", "scalegrid"].includes(qPreset)) {
     state.presetId = qPreset;
+    logEvent("sample_audit_run");
   } else {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
@@ -1582,6 +1589,9 @@ setInterval(() => {
         if (saved.defaults) applyDefaultsToInputs(saved.defaults);
       }
     } catch (_e) {}
+    if (!state.customRows) {
+      logEvent("sample_audit_run");
+    }
   }
 
   await fetchPresets(!state.customRows);

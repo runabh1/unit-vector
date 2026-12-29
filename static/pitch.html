@@ -94,9 +94,15 @@
       </div>
 
       <div class="panel-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
           <strong style="font-size:14px">60-Second Interactive Audit Flow</strong>
-          <span class="pill-sample">Sample Data</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="pill-sample">Sample Data (200 accts)</span>
+            <div class="curr-toggle" role="group" aria-label="Pitch currency" style="display:inline-flex;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:7px;padding:2px;gap:2px">
+              <button type="button" data-curr="INR" class="active" style="background:var(--indigo);color:#fff;border:none;border-radius:5px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer">&#8377; INR</button>
+              <button type="button" data-curr="USD" style="background:transparent;color:var(--text-secondary);border:none;border-radius:5px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer">$ USD</button>
+            </div>
+          </div>
         </div>
         <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 8px">
           Live computed metrics from our synthetic 200-account AI-SaaS ledger (no mocks or pre-baked images):
@@ -244,13 +250,25 @@
   </footer>
 
   <script>
-    function fmtUsd(v) {
-      return "$" + Math.round(v).toLocaleString("en-US");
+    let pitchCurrency = "INR";
+
+    function fmtMoney(val) {
+      const num = Number(val || 0);
+      const abs = Math.abs(num);
+      const sign = num < 0 ? "-" : "";
+      if (pitchCurrency === "INR") {
+        if (abs >= 1e7) return `${sign}\u20B9${(abs / 1e7).toFixed(2)} Cr`;
+        if (abs >= 1e5) return `${sign}\u20B9${(abs / 1e5).toFixed(2)} L`;
+        return `${sign}\u20B9${Math.round(abs).toLocaleString("en-IN")}`;
+      }
+      if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+      if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
+      return `${sign}$${Math.round(abs).toLocaleString("en-US")}`;
     }
 
-    async function loadRealStatsAndSample() {
+    async function loadRealStatsOnly() {
       try {
-        const statsRes = await fetch("/api/stats");
+        const statsRes = await fetch(`/api/stats?t=${Date.now()}`, { cache: "no-store" });
         if (statsRes.ok) {
           const st = await statsRes.json();
           document.getElementById("stViews").textContent = st.page_views ?? 0;
@@ -259,24 +277,56 @@
           document.getElementById("stWaitlist").textContent = st.waitlist_signups ?? 0;
         }
       } catch (_) {}
+    }
 
+    async function loadSampleSummary() {
       try {
+        const pRes = await fetch(`/api/presets?currency=${pitchCurrency}`);
+        const pData = await pRes.json();
+        const apex = (pData.presets || []).find((p) => p.id === "apex_ai") || pData.presets[0];
+        const lv = apex.defaults;
+
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             preset_id: "apex_ai",
-            currency: "USD",
-            levers: { price_lift_pct: 8.0, overage_threshold_pct: 85.0, cogs_reduction_pct: 12.0, n_simulations: 600 }
+            currency: pitchCurrency,
+            levers: {
+              starting_cash: lv.starting_cash,
+              fixed_opex_monthly: lv.fixed_opex_monthly,
+              new_logos_monthly: lv.new_logos_monthly,
+              price_elasticity: lv.price_elasticity,
+              overage_capture_rate: 0.72,
+              n_simulations: 1200
+            }
           })
         });
         if (res.ok) {
           const d = await res.json();
           const s = d.forensics.summary;
-          document.getElementById("demoBleed").textContent = fmtUsd(s.baseline_monthly_bleed) + "/mo";
-          document.getElementById("demoMargin").textContent = `${s.baseline_gm_pct}% -> ${s.blended_gm_pct}%`;
+          const rec = d.pareto?.recommended || {};
+          const fixGm = rec.blended_gm_pct ?? s.blended_gm_pct;
+          document.getElementById("demoBleed").textContent = fmtMoney(s.baseline_monthly_bleed) + "/mo";
+          document.getElementById("demoMargin").textContent = `${s.baseline_gm_pct.toFixed(1)}% \u2192 ${Number(fixGm).toFixed(1)}%`;
         }
       } catch (_) {}
+    }
+
+    document.querySelectorAll(".curr-toggle button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pitchCurrency = btn.dataset.curr;
+        document.querySelectorAll(".curr-toggle button").forEach((b) => {
+          const active = b === btn;
+          b.style.background = active ? "var(--indigo)" : "transparent";
+          b.style.color = active ? "#fff" : "var(--text-secondary)";
+        });
+        loadSampleSummary();
+      });
+    });
+
+    async function loadRealStatsAndSample() {
+      await Promise.all([loadRealStatsOnly(), loadSampleSummary()]);
     }
 
     document.getElementById("waitlistForm").addEventListener("submit", async (e) => {

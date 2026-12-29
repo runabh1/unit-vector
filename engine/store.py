@@ -21,8 +21,8 @@ DB_PATH = Path(os.environ.get("UNITVECTOR_DB_PATH", Path(__file__).resolve().par
 
 
 def _upstash_creds() -> tuple[str, str]:
-    url = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
-    token = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+    url = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().strip('"').strip("'").rstrip("/")
+    token = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip().strip('"').strip("'")
     return url, token
 
 

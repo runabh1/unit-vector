@@ -214,7 +214,13 @@ def test_investor_and_privacy_surfaces_and_templates() -> None:
     assert "Net_Billed_INR" in razorpay_csv.text
 
 
-def test_waitlist_and_analytics_events_persistence() -> None:
+def test_waitlist_and_analytics_events_persistence(monkeypatch) -> None:
+    monkeypatch.setenv("UPSTASH_REDIS_REST_URL", '"https://example.upstash.io/"')
+    monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", '"tok123"')
+    assert store._upstash_creds() == ("https://example.upstash.io", "tok123")
+    monkeypatch.delenv("UPSTASH_REDIS_REST_URL", raising=False)
+    monkeypatch.delenv("UPSTASH_REDIS_REST_TOKEN", raising=False)
+
     initial_stats = client.get("/api/stats").json()
     assert initial_stats["waitlist_signups"] == 0
     assert initial_stats["sample_audits_run"] == 0

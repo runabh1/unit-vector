@@ -1,23 +1,86 @@
-# UnitVector — Enterprise Margin Forensics, Pareto Pricing & Stochastic Valuation War-Room
+# UnitVector — AI-SaaS Gross Margin Forensics & Pricing Optimization
 
-**UnitVector** turns raw customer revenue & variable cost ledgers (Stripe, billing, or SaaS telemetry) into an interactive boardroom decision engine:
+[![CI](https://github.com/runabh1/unit-vector/actions/workflows/ci.yml/badge.svg)](https://github.com/runabh1/unit-vector/actions/workflows/ci.yml)
 
-1. **Whale Bleed Forensics (`engine/forensics.py`)**: Identifies exact negative-margin power users where variable GPU/LLM/support COGS exceed subscription MRR, plus Gini & HHI customer concentration risk.
-2. **Pareto Pricing & Usage-Cap Optimizer (`engine/forensics.py`)**: Sweeps 27 hybrid flat + usage-overage packaging regimes against price elasticity to maximize Gross Margin and Implied EV/ARR Valuation.
-3. **4,000-Path Correlated Monte Carlo Engine (`engine/montecarlo.py`)**: Simulates stochastic ARR, Cash Runway, Survival Probability, Rule of 40, Burn Multiple, and Valuation Sensitivity Tornadoes.
-4. **4-Scenario Stress-Test & Boardroom PDF Memo (`engine/memo_pdf.py`)**: Compares Status Quo vs. Active Strategy vs. Pareto Optimal vs. Black-Swan GPU/Churn Shock and exports an institutional PDF board memo.
-5. **100% Local Zero-Egress CSV/JSON Ingestion (`engine/datasets.py`)**: Drop any company billing ledger and auto-map columns in seconds, with instant `₹ INR (Cr/L)` and `$ USD (M/K)` boardroom modes.
+**Live Demo:** [https://unit-vector.onrender.com](https://unit-vector.onrender.com)  
+**Stage:** Working Prototype · Single-Session Demo · Seeking First AI-SaaS Design Partners
 
-## Quick Start
+---
 
-```powershell
+## The Problem
+
+In flat-tier B2B AI-SaaS products, blended gross margin hides severe account-level loss: the heaviest 10–15% of power users routinely burn more in **LLM tokens, GPU inference, vector DB compute, and support COGS** than they pay in monthly subscription MRR.
+
+**UnitVector** ingests raw customer revenue & usage ledgers (Stripe exports, Razorpay exports, Excel sheets, or a 1-click 200-account synthetic AI-SaaS dataset), pinpoints every negative-margin ("Whale Bleed") customer, simulates usage caps + pricing shifts with visible churn elasticity, and produces a 2-page PDF board memo.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Browser UI (Dark Linear/Stripe Theme)<br/>/ Landing · /app Workspace · /pitch · /pricing · /privacy"]
+    API["FastAPI Server (app.py)<br/>/api/ping · /api/analyze · /api/stress-test · /api/export-pdf"]
+    ING["datasets.py<br/>200-Acct Sample Data · Stripe/Razorpay CSV/XLSX Mapper"]
+    FOR["forensics.py<br/>LLM/GPU/Support COGS · Pareto Pricing Frontier"]
+    MC["montecarlo.py<br/>4,000-Path Cash & EV Simulator · Tornado Sensitivity"]
+    PDF["memo_pdf.py<br/>2-Page Vector PDF Board Memo (fpdf2)"]
+    DB["store.py (SQLite)<br/>Waitlist Leads · Privacy-Safe Aggregate Event Counts"]
+
+    UI --> API
+    API --> ING
+    API --> FOR
+    API --> MC
+    API --> PDF
+    API --> DB
+```
+
+### Privacy & Zero-Egress Design
+- **In-memory processing:** Uploaded billing CSV/Excel files are normalized in FastAPI RAM and never stored in server databases or sent to external LLM APIs.
+- **Single-session browser cache:** Custom uploads are optionally cached in your own browser `localStorage` (`unitvector_custom_ledger_v1`) and can be wiped anytime on `/privacy` via **Delete My Data**.
+- **Explicit persistence only:** SQLite (`data/unitvector.db`, gitignored) stores only anonymous aggregate product counters (`/api/events`) and explicit design-partner waitlist submissions (`/api/waitlist`).
+
+---
+
+## Quick Start (Local)
+
+```bash
+git clone https://github.com/runabh1/unit-vector.git
+cd unit-vector
+pip install -r requirements.txt
 uvicorn app:app --host 127.0.0.1 --port 8080
 ```
 
-Then open [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Open:
+- Landing page & live sample preview: `http://127.0.0.1:8080/`
+- War-room workspace (auto-loads 200-account sample): `http://127.0.0.1:8080/app?sample=1`
+- Guided 4-step tour (`Bleed -> Cause -> Fix -> Money Saved`): `http://127.0.0.1:8080/app?sample=1&tour=1`
+- Investor brief & waitlist: `http://127.0.0.1:8080/pitch`
+- Pricing & access tiers: `http://127.0.0.1:8080/pricing`
+- Data privacy & deletion: `http://127.0.0.1:8080/privacy`
 
-## Run Tests
+Optional SMTP email notifications for waitlist leads (`POST /api/waitlist`):
+- Set `SMTP_HOST`, `SMTP_PORT` (default `587`), `SMTP_USER`, `SMTP_PASS`, `NOTIFY_EMAIL`. When omitted, submissions are safely stored in SQLite and the API returns `email_sent: false`.
 
-```powershell
+---
+
+## Running Tests
+
+```bash
 python -m pytest tests/test_unitvector.py -v
 ```
+
+---
+
+## Honest Stage & Roadmap
+
+- **Live Today (Prototype):**
+  - 200-account synthetic AI-SaaS dataset (`Sample Data`) + guided 4-step walkthrough
+  - Account-level COGS split (`LLM + GPU + Support`), sortable Whale Bleed table, slide-over drawer
+  - Pricing & P85 usage-cap simulator with editable elasticity sensitivity range & 27-point Pareto frontier
+  - 4,000-path Monte Carlo cash runway simulation with plain-English survival summary & tornado chart
+  - Stripe/Razorpay/Minimal CSV templates, 2-step column mapper, and 2-page PDF board memo export
+- **Early Access / Next Milestones:**
+  - 5 AI-SaaS design-partner audits using anonymized production billing + usage logs
+  - Read-only OAuth sync for Stripe (`read_only`), Razorpay, OpenAI Usage API, Anthropic, and AWS Cost Explorer
+  - Multi-user authenticated workspaces and scheduled Slack/email bleed alerts

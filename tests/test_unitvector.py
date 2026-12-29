@@ -5,8 +5,10 @@ from __future__ import annotations
 import io
 import numpy as np
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
+import engine.store as store
 from app import app
 from engine.datasets import inspect_uploaded_table, load_preset_accounts, parse_uploaded_table
 from engine.forensics import (
@@ -17,6 +19,12 @@ from engine.forensics import (
 )
 from engine.models import SimulationLevers
 from engine.montecarlo import compute_sensitivity_tornado, run_monte_carlo
+
+
+@pytest.fixture(autouse=True)
+def _isolate_sqlite_db(tmp_path, monkeypatch):
+    """Keep test runs isolated from the local SQLite database file."""
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "test_unitvector.db")
 
 
 client = TestClient(app)
@@ -165,11 +173,106 @@ def test_api_endpoints_and_pdf_export() -> None:
         files={"file": ("sample.csv", csv_res.content, "text/csv")},
     )
     assert inspect_res.status_code == 200
-    assert inspect_res.json()["row_count"] == 180
+    assert inspect_res.json()["row_count"] == 200
 
     upload_res = client.post(
         "/api/upload-csv",
         files={"file": ("sample.csv", csv_res.content, "text/csv")},
     )
     assert upload_res.status_code == 200
-    assert upload_res.json()["row_count"] == 180
+    assert upload_res.json()["row_count"] == 200
+
+
+def test_cogs_split_conservation() -> None:
+    for preset_id in ("apex_ai", "paypulse", "scalegrid"):
+        accts = load_preset_accounts(preset_id, "USD")
+        for row in accts:
+            split_sum = row["cogs_llm"] + row["cogs_gpu"] + row["cogs_support"]
+            assert abs(split_sum - row["cogs"]) < 0.05
+
+        forensics = apply_levers_to_accounts(accts, SimulationLevers(cogs_reduction_pct=10.0))
+        summary = forensics["summary"]
+        eff_sum = summary["total_cogs_llm"] + summary["total_cogs_gpu"] + summary["total_cogs_support"]
+        assert abs(eff_sum - summary["total_cogs"]) < 2.0
+
+
+def test_investor_and_privacy_surfaces_and_templates() -> None:
+    assert client.get("/api/ping").status_code == 200
+    for route in ("/pitch", "/pricing", "/privacy"):
+        res = client.get(route)
+        assert res.status_code == 200
+        assert "UnitVector" in res.text
+
+    stripe_csv = client.get("/api/sample-csv/stripe?currency=USD")
+    assert stripe_csv.status_code == 200
+    assert "Customer Name" in stripe_csv.text
+
+    razorpay_csv = client.get("/api/sample-csv/razorpay?currency=INR")
+    assert razorpay_csv.status_code == 200
+    assert "Net_Billed_INR" in razorpay_csv.text
+
+
+def test_waitlist_and_analytics_events_persistence() -> None:
+    initial_stats = client.get("/api/stats").json()
+    assert initial_stats["waitlist_signups"] == 0
+    assert initial_stats["sample_audits_run"] == 0
+
+    ev_res = client.post("/api/events", json={"event_name": "sample_audit_run", "page": "/app"})
+    assert ev_res.status_code == 200
+
+    bad_wl = client.post(
+        "/api/waitlist",
+        json={"name": "Founder", "email": "not-an-email", "company": "Co", "arr_band": "Seed", "use_case": ""},
+    )
+    assert bad_wl.status_code == 400
+
+    good_wl = client.post(
+        "/api/waitlist",
+        json={
+            "name": "Aarav Mehta",
+            "email": "aarav@acmecopilot.ai",
+            "company": "Acme Copilot",
+            "arr_band": "$1M - $5M ARR",
+            "use_case": "Power users on flat tier burning tokens",
+        },
+    )
+    assert good_wl.status_code == 200
+    payload = good_wl.json()
+    assert payload["stored"] is True
+    assert payload["id"] >= 1
+
+    updated_stats = client.get("/api/stats").json()
+    assert updated_stats["sample_audits_run"] == 1
+    assert updated_stats["waitlist_signups"] == 1
+    assert client.get("/api/waitlist/count").json()["count"] == 1
+
+
+def test_end_to_end_sample_audit_walkthrough() -> None:
+    presets = client.get("/api/presets?currency=USD").json()["presets"]
+    apex = next(p for p in presets if p["id"] == "apex_ai")
+    assert apex["defaults"]["starting_cash"] > 0
+
+    analyze = client.post(
+        "/api/analyze",
+        json={
+            "preset_id": "apex_ai",
+            "currency": "USD",
+            "levers": {**apex["defaults"], "price_lift_pct": 8.0, "overage_threshold_pct": 85.0, "n_simulations": 4000},
+        },
+    )
+    assert analyze.status_code == 200
+    body = analyze.json()
+    assert body["is_sample_data"] is True
+    assert len(body["forensics"]["accounts"]) == 200
+    assert body["annualized_savings"] >= 0.0
+    assert len(body["elasticity_sensitivity"]) == 3
+    assert "Recommends" in body["pareto"]["why_recommended"]
+    assert "of 10 futures" in body["montecarlo"]["kpis"]["plain_english_survival"]
+
+    stress = client.post("/api/stress-test", json={"preset_id": "apex_ai", "currency": "USD", "levers": apex["defaults"]})
+    assert stress.status_code == 200
+    assert len(stress.json()["scenarios"]) == 4
+
+    pdf = client.post("/api/export-pdf", json={"preset_id": "apex_ai", "currency": "USD", "levers": apex["defaults"]})
+    assert pdf.status_code == 200
+    assert pdf.content[:4] == b"%PDF"

@@ -14,11 +14,11 @@ INR_SCALE = 36.0  # Realistic localized INR SaaS scale vs USD (~₹4-15 Cr ARR v
 PRESET_CATALOG = {
     "apex_ai": {
         "id": "apex_ai",
-        "name": "ApexAI Cloud",
-        "subtitle": "B2B Generative AI Copilots · Flat-Tier Margin Cliff",
+        "name": "ApexAI Cloud (Sample Data)",
+        "subtitle": "200 AI-SaaS Accounts · Flat-Tier LLM/GPU Margin Cliff",
         "description": (
-            "180 B2B accounts on flat Pro & Enterprise plans. Top 12% power users "
-            "consume 58% of GPU/LLM inference tokens, creating silent negative-margin whales."
+            "Synthetic 200-account AI-SaaS ledger on flat Pro & Enterprise plans. Top power users "
+            "consume disproportionate GPU/LLM tokens, creating silent negative-margin whales."
         ),
         "default_starting_cash_usd": 920000.0,
         "default_fixed_opex_usd": 195000.0,
@@ -80,7 +80,7 @@ def _generate_apex_ai(rng: np.random.Generator) -> list[dict[str, Any]]:
         ("Enterprise", 3600.0, 7200.0, 0.20),
     ]
 
-    for idx in range(180):
+    for idx in range(200):
         p_idx = rng.choice([0, 1, 2], p=[0.45, 0.35, 0.20])
         plan_name, base_mrr, base_cac, _ = plans[p_idx]
         mrr = base_mrr * rng.uniform(0.85, 1.35)
@@ -89,15 +89,23 @@ def _generate_apex_ai(rng: np.random.Generator) -> list[dict[str, Any]]:
         # Heavy-tailed Pareto AI inference usage: top ~13% power users blow past flat fee
         pareto_spike = (rng.pareto(1.55) + 0.4)
         usage_units = round(float(mrr * 12.0 * pareto_spike), 1)
-        # Inference + support COGS per usage unit
+        # Split COGS into LLM token inference, GPU compute, and customer support
         token_cost_rate = 0.022 if p_idx < 2 else 0.017
         fixed_support = 35.0 if p_idx == 0 else (110.0 if p_idx == 1 else 420.0)
-        cogs = round(float(usage_units * token_cost_rate + fixed_support * rng.uniform(0.8, 1.25)), 2)
+        raw_usage_cost = float(usage_units * token_cost_rate)
+        cogs_support = round(float(fixed_support * rng.uniform(0.8, 1.25)), 2)
 
-        # Inject a few clear enterprise whales that bleed margin badly
-        if idx in (4, 17, 29, 43, 68, 91, 114, 138, 152, 169):
+        # Inject clear power-user enterprise whales that bleed margin badly
+        if idx in (4, 17, 29, 43, 68, 91, 114, 138, 152, 169, 184, 193):
             usage_units *= 3.8
             cogs = round(float(mrr * rng.uniform(1.18, 1.85)), 2)
+            cogs_support = round(cogs * rng.uniform(0.08, 0.14), 2)
+            cogs_llm = round((cogs - cogs_support) * 0.64, 2)
+            cogs_gpu = round(cogs - cogs_support - cogs_llm, 2)
+        else:
+            cogs_llm = round(raw_usage_cost * 0.63, 2)
+            cogs_gpu = round(raw_usage_cost - cogs_llm, 2)
+            cogs = round(cogs_llm + cogs_gpu + cogs_support, 2)
 
         tenure = int(rng.integers(2, 34))
         churn_prob_base = 0.042 if p_idx == 0 else (0.024 if p_idx == 1 else 0.011)
@@ -112,6 +120,9 @@ def _generate_apex_ai(rng: np.random.Generator) -> list[dict[str, Any]]:
             "plan": plan_name,
             "mrr": round(float(mrr), 2),
             "cogs": cogs,
+            "cogs_llm": cogs_llm,
+            "cogs_gpu": cogs_gpu,
+            "cogs_support": cogs_support,
             "cac": round(float(cac), 2),
             "usage_units": usage_units,
             "tenure_months": tenure,
@@ -144,13 +155,20 @@ def _generate_paypulse(rng: np.random.Generator) -> list[dict[str, Any]]:
         tenure = int(rng.integers(3, 42))
         churned = bool(rng.random() < (0.035 if tier == 0 else (0.018 if tier == 1 else 0.008)))
         segment = "SMB" if tier == 0 else ("Mid-Market" if tier == 1 else "Enterprise")
+        cogs_val = round(float(cogs), 2)
+        cogs_llm = round(cogs_val * 0.45, 2)
+        cogs_gpu = round(cogs_val * 0.35, 2)
+        cogs_sup = round(cogs_val - cogs_llm - cogs_gpu, 2)
         accounts.append({
             "account_id": f"PAY-{idx+2001}",
             "account_name": f"{sectors[idx % len(sectors)]}Pay Entity #{idx+1:03d}",
             "segment": segment,
             "plan": plan,
             "mrr": round(float(mrr), 2),
-            "cogs": round(float(cogs), 2),
+            "cogs": cogs_val,
+            "cogs_llm": cogs_llm,
+            "cogs_gpu": cogs_gpu,
+            "cogs_support": cogs_sup,
             "cac": round(float(cac), 2),
             "usage_units": usage_units,
             "tenure_months": tenure,
@@ -180,13 +198,20 @@ def _generate_scalegrid(rng: np.random.Generator) -> list[dict[str, Any]]:
         tenure = int(rng.integers(1, 36))
         churned = bool(rng.random() < (0.048 if tier == 0 else (0.029 if tier == 1 else 0.012)))
         segment = "SMB" if tier == 0 else ("Mid-Market" if tier == 1 else "Enterprise")
+        cogs_val = round(float(cogs), 2)
+        cogs_llm = round(cogs_val * 0.25, 2)
+        cogs_gpu = round(cogs_val * 0.55, 2)
+        cogs_sup = round(cogs_val - cogs_llm - cogs_gpu, 2)
         accounts.append({
             "account_id": f"SG-{idx+3001}",
             "account_name": f"{orgs[idx % len(orgs)]}Works #{idx+1:03d}",
             "segment": segment,
             "plan": plan,
             "mrr": round(float(mrr), 2),
-            "cogs": round(float(cogs), 2),
+            "cogs": cogs_val,
+            "cogs_llm": cogs_llm,
+            "cogs_gpu": cogs_gpu,
+            "cogs_support": cogs_sup,
             "cac": round(float(cac), 2),
             "usage_units": usage_units,
             "tenure_months": tenure,
@@ -211,6 +236,9 @@ def load_preset_accounts(preset_id: str, currency: CurrencyMode) -> list[dict[st
             item = dict(row)
             item["mrr"] = round(item["mrr"] * scale, 2)
             item["cogs"] = round(item["cogs"] * scale, 2)
+            item["cogs_llm"] = round(item.get("cogs_llm", item["cogs"] * 0.55) * scale, 2)
+            item["cogs_gpu"] = round(item.get("cogs_gpu", item["cogs"] * 0.30) * scale, 2)
+            item["cogs_support"] = round(item["cogs"] - item["cogs_llm"] - item["cogs_gpu"], 2)
             item["cac"] = round(item["cac"] * scale, 2)
             scaled.append(item)
         return scaled
@@ -455,13 +483,20 @@ def parse_uploaded_table(
     for i in range(n):
         if mrr_arr[i] <= 0 and cogs_arr[i] <= 0:
             continue
+        c_total = round(float(cogs_arr[i]), 2)
+        c_llm = round(c_total * 0.55, 2)
+        c_gpu = round(c_total * 0.30, 2)
+        c_sup = round(c_total - c_llm - c_gpu, 2)
         rows.append({
             "account_id": f"USR-{i+1:04d}",
             "account_name": names[i],
             "segment": segments[i],
             "plan": plans[i],
             "mrr": round(float(mrr_arr[i]), 2),
-            "cogs": round(float(cogs_arr[i]), 2),
+            "cogs": c_total,
+            "cogs_llm": c_llm,
+            "cogs_gpu": c_gpu,
+            "cogs_support": c_sup,
             "cac": round(float(cac_arr[i]), 2),
             "usage_units": round(float(usage_arr[i]), 2),
             "tenure_months": int(tenure_arr[i]),

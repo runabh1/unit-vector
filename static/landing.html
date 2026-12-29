@@ -3,333 +3,140 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UnitVector — Turn Silent Margin Leakage Into Valuation Growth</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='11' r='6' fill='%234338ca'/%3E%3Ccircle cx='21' cy='11' r='6' fill='%234f46e5'/%3E%3Ccircle cx='16' cy='21' r='6' fill='%236366f1'/%3E%3C/svg%3E" />
+  <title>UnitVector — AI-SaaS Margin Forensics &amp; Pricing Optimization</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/theme.css" />
   <link rel="stylesheet" href="/static/landing.css" />
 </head>
 <body>
-  <!-- Ambient Kinetic Mist Orbs -->
-  <div class="ambient-layer" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
+  <!-- Cold-start splash screen (clears once /api/ping responds) -->
+  <div class="cold-splash" id="coldSplash" role="status" aria-live="polite">
+    <div class="cold-box">
+      <div class="brand-badge" style="margin:0 auto 10px">UV</div>
+      <div style="font-weight:700;font-size:15px">Waking UnitVector Engine&hellip;</div>
+      <div class="cold-bar-track"><div class="cold-bar-fill"></div></div>
+      <div style="font-size:12px;color:var(--text-muted)" id="coldMsg">Connecting to FastAPI backend (Render cold starts take ~15s)</div>
+    </div>
   </div>
 
-  <div class="page-wrap">
-    <!-- Frosted Creamy Navbar -->
-    <header class="navbar">
-      <a href="/" class="brand">
-        <div class="brand-dots"><span></span><span></span><span></span></div>
-        <div>
-          <div class="brand-name">UnitVector</div>
-          <div class="brand-sub">Revenue &amp; Margin Intelligence</div>
-        </div>
-      </a>
+  <header class="site-nav">
+    <a href="/" class="brand-link">
+      <span class="brand-badge">UV</span>
+      <span>UnitVector</span>
+    </a>
+    <nav class="nav-center" aria-label="Primary navigation">
+      <a href="/" class="active">Product</a>
+      <a href="/app">Live Workspace</a>
+      <a href="/pitch">Investor Pitch</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/privacy">Data Privacy</a>
+    </nav>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a href="/app?sample=1&tour=1" class="btn btn-ghost">See a Sample Audit</a>
+      <a href="/app?sample=1" class="btn btn-primary">Live Demo &rarr;</a>
+    </div>
+  </header>
 
-      <nav class="nav-links" aria-label="Landing sections">
-        <a href="#how-it-works">How It Works</a>
-        <a href="#growth-impact">Growth Impact</a>
-        <a href="#who-its-for">For Teams</a>
-      </nav>
-
-      <div class="nav-cta">
-        <a href="/app" class="btn-primary">Go to App &rarr;</a>
-      </div>
-    </header>
-
-    <!-- Hero Section -->
-    <section class="hero">
-      <div class="hero-copy reveal">
-        <div class="eyebrow">
-          <span class="pulse-dot"></span>
-          LOCAL-FIRST PROFITABILITY &amp; VALUATION ENGINE
-        </div>
-        <h1>
-          Find Which Customers
-          <span class="text-gradient">Drain Your Margin</span>
-          Before Your Cash Runs Out.
-        </h1>
-        <p class="hero-desc">
-          Flat subscription pricing hides a silent killer: your top 10% heavy users often burn more in AI tokens,
-          cloud compute, and support than they pay. <strong>UnitVector</strong> X-rays your billing ledger, finds the
-          exact Pareto-optimal pricing cap, and simulates 4,000 cash &amp; valuation futures in under 150ms.
+  <main class="page-container">
+    <!-- Phase 1 Hero -->
+    <section class="hero-grid">
+      <div class="hero-copy">
+        <div class="pill-sample">PROTOTYPE &middot; SINGLE-SESSION DEMO &middot; ZERO UPLOAD REQUIRED</div>
+        <h1>Your best customers might be your biggest losses.</h1>
+        <p class="hero-sub">
+          Flat AI-SaaS pricing hides silent gross-margin bleed: power users burn more in LLM tokens, GPU inference,
+          and support COGS than they pay in MRR. <strong>UnitVector</strong> finds every negative-margin account and
+          models the exact usage cap &amp; price fix in under 30 seconds.
         </p>
 
-        <div class="hero-actions">
-          <a href="/app" class="btn-primary btn-lg">Launch Live App &rarr;</a>
-          <a href="#how-it-works" class="btn-glass btn-lg">See How It Works</a>
+        <div class="hero-ctas">
+          <a href="/app?sample=1" class="btn btn-emerald btn-lg">Launch Live Demo (200-Acct Sample) &rarr;</a>
+          <a href="/app?sample=1&tour=1" class="btn btn-ghost btn-lg">See a Sample Audit (4-Step Tour)</a>
         </div>
 
-        <div class="trust-row">
-          <div class="trust-chip">&#128274; 100% Local CSV/JSON</div>
-          <div class="trust-chip">&#8377; INR &amp; $ USD Native</div>
-          <div class="trust-chip">&#128196; 1-Click Board PDF</div>
+        <div class="honest-note">
+          No fake logos or testimonials. Every metric below is computed live from our synthetic 200-customer AI-SaaS dataset
+          (<span class="pill-sample" style="padding:1px 6px">Sample Data</span>) or your own uploaded CSV.
         </div>
       </div>
 
-      <!-- Studio 3D Glassmorphic Hero Visual + Floating Lottie & Live Telemetry Badges -->
-      <div class="hero-visual reveal">
-        <div class="hero-showcase" id="heroTiltCard">
-          <div class="hero-3d-frame">
-            <img src="/static/assets/hero_3d.jpg" alt="3D Glassmorphic Margin &amp; Valuation Analytics" class="hero-3d-img" />
-            <!-- Flowing Light & Energy Strap Overlay aligned to the 3D purple ribbon -->
-            <svg class="ribbon-overlay" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <filter id="ribbonGlow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-                <linearGradient id="pulseGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0" />
-                  <stop offset="45%" stop-color="#ffffff" stop-opacity="0.95" />
-                  <stop offset="70%" stop-color="#34d399" stop-opacity="0.95" />
-                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
-                </linearGradient>
-              </defs>
-
-              <!-- Exact trace of the 3D purple ribbon across the 3 glass cards -->
-              <path
-                id="heroStrapPath"
-                d="M 256 444 C 298 372, 336 338, 372 342 C 406 346, 428 366, 456 355 C 496 338, 536 226, 586 206 C 614 195, 628 228, 654 218 C 686 205, 722 148, 746 98"
-                fill="none"
-                stroke="transparent"
-                stroke-width="10"
-              />
-
-              <!-- Flowing luminous energy streaks racing up the ribbon -->
-              <path
-                d="M 256 444 C 298 372, 336 338, 372 342 C 406 346, 428 366, 456 355 C 496 338, 536 226, 586 206 C 614 195, 628 228, 654 218 C 686 205, 722 148, 746 98"
-                fill="none"
-                stroke="url(#pulseGrad)"
-                stroke-width="7.5"
-                stroke-linecap="round"
-                filter="url(#ribbonGlow)"
-                class="strap-flow-streak"
-              />
-
-              <path
-                d="M 256 444 C 298 372, 336 338, 372 342 C 406 346, 428 366, 456 355 C 496 338, 536 226, 586 206 C 614 195, 628 228, 654 218 C 686 205, 722 148, 746 98"
-                fill="none"
-                stroke="#ffffff"
-                stroke-width="3.8"
-                stroke-linecap="round"
-                filter="url(#ribbonGlow)"
-                class="strap-flow-streak strap-flow-delay"
-              />
-
-              <!-- Glowing comet orbs riding smoothly along the 3D ribbon -->
-              <circle r="7" fill="#ffffff" filter="url(#ribbonGlow)" opacity="0.95">
-                <animateMotion dur="2.8s" repeatCount="indefinite" rotate="auto">
-                  <mpath href="#heroStrapPath" />
-                </animateMotion>
-              </circle>
-              <circle r="5.5" fill="#34d399" filter="url(#ribbonGlow)" opacity="0.9">
-                <animateMotion dur="2.8s" begin="-1.4s" repeatCount="indefinite" rotate="auto">
-                  <mpath href="#heroStrapPath" />
-                </animateMotion>
-              </circle>
-              <circle r="4.5" fill="#38bdf8" filter="url(#ribbonGlow)" opacity="0.85">
-                <animateMotion dur="2.8s" begin="-0.7s" repeatCount="indefinite" rotate="auto">
-                  <mpath href="#heroStrapPath" />
-                </animateMotion>
-              </circle>
-            </svg>
+      <!-- Live Computed Sample Audit Preview Card -->
+      <div class="preview-card panel-card">
+        <div class="preview-head">
+          <div>
+            <strong>Live Sample Audit Preview</strong>
+            <div class="preview-meta" id="previewMeta">Synthetic 200-Account AI-SaaS Ledger &middot; Sample Data</div>
           </div>
-
-          <!-- Floating Top-Left Live Lottie Motion Widget -->
-          <div class="float-widget float-lottie">
-            <div id="lottieHeroBox" class="lottie-box" aria-hidden="true"></div>
-            <div class="float-lottie-meta">
-              <span>Live Telemetry</span>
-              <strong>+21.1pp GM Lift</strong>
-            </div>
+          <div class="curr-toggle" role="group" aria-label="Preview currency">
+            <button type="button" data-curr="INR" class="active">&#8377; INR</button>
+            <button type="button" data-curr="USD">$ USD</button>
           </div>
+        </div>
 
-          <!-- Floating Bottom-Right Survival & Valuation Pill -->
-          <div class="float-widget float-outcome">
-            <div class="outcome-row">
-              <span class="outcome-dot"></span>
-              <span>24m Survival Odds</span>
-            </div>
-            <div class="outcome-nums">
-              <span class="old-val">13.7%</span>
-              <span class="arrow">&rarr;</span>
-              <strong class="new-val">100.0%</strong>
-            </div>
-            <div class="outcome-sub">Implied EV: &#8377;124.7 Cr &rarr; <strong>&#8377;178.2 Cr</strong></div>
+        <div class="preview-stats">
+          <div class="pstat">
+            <span>Monthly Bleed (Sample Data)</span>
+            <strong class="neg" id="pvBleed">--</strong>
           </div>
+          <div class="pstat">
+            <span>Negative-Margin Accounts</span>
+            <strong class="neg" id="pvToxic">--</strong>
+          </div>
+          <div class="pstat">
+            <span>Margin Today &rarr; Fix</span>
+            <strong class="pos" id="pvMargin">--</strong>
+          </div>
+          <div class="pstat">
+            <span>Annualised Savings</span>
+            <strong class="pos" id="pvSavings">--</strong>
+          </div>
+        </div>
+
+        <div class="preview-plain" id="pvPlain">Loading live simulation from /api/analyze&hellip;</div>
+
+        <div class="preview-foot">
+          <span id="liveAuditCounter">Real sample audits run: --</span>
+          <a href="/app?sample=1" class="btn btn-primary" style="padding:6px 12px;font-size:12px">Open Full War-Room &rarr;</a>
         </div>
       </div>
     </section>
 
-    <!-- Impact Numbers Bar -->
-    <section class="impact-bar reveal" id="growth-impact">
-      <div class="impact-cell">
-        <div class="impact-num">+21.1pp</div>
-        <div class="impact-label">Gross Margin Recovery</div>
-        <div class="impact-note">Eliminate negative-margin power users without blanket price hikes</div>
+    <!-- 4-Step Money Story Strip -->
+    <section class="story-strip">
+      <div class="story-step panel-card">
+        <span class="step-num">01 &middot; BLEED</span>
+        <h3>Expose COGS &gt; MRR</h3>
+        <p>Split every customer&rsquo;s cost across LLM tokens, GPU compute, and support to rank silent cash drainers.</p>
       </div>
-      <div class="impact-cell">
-        <div class="impact-num">100%</div>
-        <div class="impact-label">24-Month Cash Survival</div>
-        <div class="impact-note">Turn cash-burn trajectories into self-funding compounders</div>
+      <div class="story-step panel-card">
+        <span class="step-num">02 &middot; CAUSE</span>
+        <h3>Isolate Flat-Tier Abuse</h3>
+        <p>See exactly which Enterprise &amp; Pro accounts exceed included usage thresholds on flat subscriptions.</p>
       </div>
-      <div class="impact-cell">
-        <div class="impact-num">4,000</div>
-        <div class="impact-label">Monte Carlo Futures</div>
-        <div class="impact-note">Stress-tested against churn spikes, macro volatility &amp; GPU drift</div>
+      <div class="story-step panel-card">
+        <span class="step-num">03 &middot; FIX</span>
+        <h3>Simulate Usage Caps &amp; Elasticity</h3>
+        <p>Sweep 27 hybrid pricing regimes across low/mid/high churn elasticity to find the Pareto-optimal fix.</p>
       </div>
-      <div class="impact-cell">
-        <div class="impact-num">&lt;150ms</div>
-        <div class="impact-label">Audit Turnaround</div>
-        <div class="impact-note">Drop any Stripe or billing CSV and export a Board Memo PDF</div>
-      </div>
-    </section>
-
-    <!-- How It Works -->
-    <section class="section" id="how-it-works">
-      <div class="section-head reveal">
-        <span class="section-kicker">THREE-STAGE ENGINE</span>
-        <h2>How UnitVector Drives Compounding Growth</h2>
-        <p>Built like an institutional quantitative war-room, wrapped in a zero-setup local workflow.</p>
-      </div>
-
-      <div class="cards-3">
-        <!-- Card 1: Animated Radar Sweep Whale Bleed UI -->
-        <article class="feature-card reveal">
-          <div class="mini-ui-stage scan-container">
-            <div class="scan-beam"></div>
-            <div class="mini-ui-header">
-              <span>Account Leakage Radar</span>
-              <span class="mini-pill-red">30 Toxic</span>
-            </div>
-            <div class="mini-acct-row">
-              <div>
-                <strong>Kinetix Labs #005</strong>
-                <small>Enterprise &middot; GPU Heavy</small>
-              </div>
-              <span class="mini-neg">-&#8377;89.4K/mo</span>
-            </div>
-            <div class="mini-acct-row">
-              <div>
-                <strong>Veloce AI #018</strong>
-                <small>Growth &middot; Token Spike</small>
-              </div>
-              <span class="mini-neg">-&#8377;52.1K/mo</span>
-            </div>
-            <div class="mini-acct-row">
-              <div>
-                <strong>Meridian Tech #042</strong>
-                <small>Compounding Core</small>
-              </div>
-              <span class="mini-pos">+&#8377;1.42L/mo</span>
-            </div>
-          </div>
-          <div class="step-tag">01 &middot; FORENSIC X-RAY</div>
-          <h3>Spot Negative-Margin Whales</h3>
-          <p>
-            Plot every account&rsquo;s MRR against real variable serve cost (LLM tokens, GPU, KYB, support).
-            Immediately isolate the accounts draining cash and measure Gini &amp; HHI concentration risk.
-          </p>
-        </article>
-
-        <!-- Card 2: Animated Pareto Bars -->
-        <article class="feature-card reveal">
-          <div class="mini-ui-stage">
-            <div class="mini-ui-header">
-              <span>Pareto Frontier Sweep</span>
-              <span class="mini-pill-green">+16% / P60 Cap</span>
-            </div>
-            <div class="pareto-bars">
-              <div class="pbar-row">
-                <span>Flat Tier</span>
-                <div class="pbar-track"><div class="pbar-fill pbar-muted anim-bar-1"></div></div>
-                <strong>46.6% GM</strong>
-              </div>
-              <div class="pbar-row">
-                <span>P80 Cap</span>
-                <div class="pbar-track"><div class="pbar-fill pbar-blue anim-bar-2"></div></div>
-                <strong>59.4% GM</strong>
-              </div>
-              <div class="pbar-row">
-                <span>P60 Optimal</span>
-                <div class="pbar-track"><div class="pbar-fill pbar-indigo anim-bar-3"></div></div>
-                <strong>67.7% GM</strong>
-              </div>
-            </div>
-            <div class="pareto-foot">
-              <span>Elasticity-adjusted churn</span>
-              <strong class="mini-pos">+&#8377;53.4 Cr EV Lift</strong>
-            </div>
-          </div>
-          <div class="step-tag">02 &middot; PARETO OPTIMIZER</div>
-          <h3>Reprice Without Churn Shock</h3>
-          <p>
-            Test 27 hybrid flat-tier and usage-overage caps against customer price elasticity.
-            Lock in the exact usage threshold that recovers gross margin while preserving retention.
-          </p>
-        </article>
-
-        <!-- Card 3: Live Lottie Motion + Boardroom PDF Card -->
-        <article class="feature-card reveal">
-          <div class="mini-ui-stage mini-ui-lottie">
-            <div id="lottieCardBox" class="lottie-card-anim" aria-hidden="true"></div>
-            <div class="memo-chip">
-              <span>&#128196; UnitVector_Board_Memo.pdf</span>
-              <strong>READY</strong>
-            </div>
-          </div>
-          <div class="step-tag">03 &middot; BOARDROOM PROOF</div>
-          <h3>Simulate &amp; Export Investor Proof</h3>
-          <p>
-            Run 4,000 correlated Monte Carlo cash-runway paths, rank valuation sensitivity levers via Tornado analysis,
-            and download a 2-page Boardroom Due-Diligence PDF in one click.
-          </p>
-        </article>
+      <div class="story-step panel-card">
+        <span class="step-num">04 &middot; PROOF</span>
+        <h3>4,000 Paths + Board Memo PDF</h3>
+        <p>Translate Monte Carlo cash survival into plain English and export a shareable 2-page PDF board memo.</p>
       </div>
     </section>
+  </main>
 
-    <!-- Who It's Built For -->
-    <section class="section" id="who-its-for">
-      <div class="section-head reveal">
-        <span class="section-kicker">BUILT FOR DECISION MAKERS</span>
-        <h2>Turn Unit Economics Into Your Unfair Advantage</h2>
-      </div>
+  <footer class="site-footer">
+    <div>UnitVector &middot; Prototype Stage &middot; Zero-Egress Local CSV Forensics</div>
+    <div style="display:flex;gap:16px">
+      <a href="/app">Live Demo</a>
+      <a href="/pitch">Investor Pitch</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/privacy">Privacy &amp; Delete Data</a>
+      <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </footer>
 
-      <div class="roles-grid">
-        <div class="role-card reveal">
-          <h4>Founders &amp; CEOs</h4>
-          <p>Stop celebrating unprofitable logos. Extend runway without raising dilutive emergency capital.</p>
-        </div>
-        <div class="role-card reveal">
-          <h4>CFOs &amp; Finance Leaders</h4>
-          <p>Quantify Rule of 40, Burn Multiple, and P5&ndash;P95 survival odds in both &#8377; INR (Cr/L) and $ USD.</p>
-        </div>
-        <div class="role-card reveal">
-          <h4>RevOps &amp; Pricing Teams</h4>
-          <p>Identify exact accounts for overage tiers or contract renegotiation with zero guesswork.</p>
-        </div>
-        <div class="role-card reveal">
-          <h4>VC / PE Diligence Teams</h4>
-          <p>Upload a target&rsquo;s anonymized billing CSV and generate a complete margin &amp; concentration audit in seconds.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Final CTA Card -->
-    <section class="cta-banner reveal">
-      <div>
-        <h2>Ready to X-Ray Your Revenue &amp; Valuation?</h2>
-        <p>Explore 3 live enterprise datasets or drop your own billing CSV &mdash; zero data ever leaves your machine.</p>
-      </div>
-      <a href="/app" class="btn-primary btn-lg">Go to UnitVector App &rarr;</a>
-    </section>
-  </div>
-
-  <script src="/static/vendor/lottie.min.js"></script>
   <script src="/static/landing.js"></script>
 </body>
 </html>

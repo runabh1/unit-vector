@@ -38,6 +38,8 @@ def build_executive_memo_pdf(
     montecarlo: dict[str, Any],
     pareto: dict[str, Any],
     tornado: list[dict[str, Any]],
+    flags: list[dict[str, str]] | None = None,
+    data_quality: dict[str, Any] | None = None,
 ) -> bytes:
     """Render a crisp 2-page Boardroom Due-Diligence PDF memo."""
     s = forensics["summary"]
@@ -167,6 +169,32 @@ def build_executive_memo_pdf(
         pdf.cell(28, 6, _safe_ascii(_fmt_money(a["contrib_margin"], currency)), border=1, align="R")
         pdf.cell(24, 6, f"{a['margin_pct']}%", border=1, align="R")
         pdf.ln()
+
+    if flags or data_quality:
+        pdf.ln(5)
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(0, 7, "5. Automated Diligence Flags & Cost Attribution Method")
+        pdf.ln(7)
+        if data_quality:
+            pdf.set_font("Helvetica", "I", 8.5)
+            pdf.set_text_color(71, 85, 105)
+            dq_line = (
+                f"Cost Attribution: {data_quality.get('cogs_mode', 'exact')} | "
+                f"CAC Mode: {data_quality.get('cac_mode', 'exact')} | "
+                f"Revenue Basis: {data_quality.get('revenue_period', 'monthly')}"
+            )
+            pdf.cell(0, 5.5, _safe_ascii(dq_line))
+            pdf.ln(6)
+        for fl in (flags or [])[:5]:
+            pdf.set_font("Helvetica", "B", 8.5)
+            pdf.set_text_color(15, 23, 42)
+            pdf.cell(0, 5, _safe_ascii(f"[{fl['severity'].upper()}] {fl['title']}"))
+            pdf.ln(5)
+            pdf.set_font("Helvetica", "", 8)
+            pdf.set_text_color(71, 85, 105)
+            pdf.multi_cell(182, 4.5, _safe_ascii(fl["detail"]))
+            pdf.ln(1.5)
 
     raw = pdf.output()
     if isinstance(raw, str):

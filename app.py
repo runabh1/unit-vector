@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from engine.datasets import (
     PRESET_CATALOG,
     get_preset_defaults,
+    inspect_uploaded_table,
     load_preset_accounts,
     parse_uploaded_table,
 )
@@ -55,10 +56,21 @@ def _serialize_forensics_public(forensics_result: dict[str, Any]) -> dict[str, A
     }
 
 
-def _build_diligence_flags(forensics: dict[str, Any], mc: dict[str, Any]) -> list[dict[str, str]]:
+def _build_diligence_flags(
+    forensics: dict[str, Any],
+    mc: dict[str, Any],
+    data_quality: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
     s = forensics["summary"]
     k = mc["kpis"]
     flags = []
+
+    if data_quality and data_quality.get("cogs_mode") == "uniform_estimated":
+        flags.append({
+            "severity": "warning",
+            "title": "Estimated Uniform COGS (No Per-Account Cost / Usage Found)",
+            "detail": "Uploaded ledger lacked variable cost or usage columns, so 28% flat COGS was assumed. Upload a Cost/Usage CSV or enter your Total Monthly Infra Bill to expose real Whale Bleed.",
+        })
 
     if s["toxic_count"] > 0:
         bleed_pct = round(s["annual_bleed"] / max(s["total_arr"], 1.0) * 100.0, 1)
@@ -143,6 +155,24 @@ async def get_presets(currency: CurrencyMode = "INR") -> dict[str, Any]:
 
 @app.get("/api/sample-csv/{preset_id}")
 async def download_sample_csv(preset_id: str, currency: CurrencyMode = "INR") -> Response:
+    if preset_id == "minimal":
+        scale = 36.0 if currency == "INR" else 1.0
+        sample_rows = [
+            {"Customer": "Acme AI Labs", "Monthly_Revenue": round(1200 * scale, 2), "Usage_Units": 950000},
+            {"Customer": "Nova Commerce", "Monthly_Revenue": round(2800 * scale, 2), "Usage_Units": 210000},
+            {"Customer": "Pulse FinTech", "Monthly_Revenue": round(650 * scale, 2), "Usage_Units": 820000},
+            {"Customer": "Zenith Ops", "Monthly_Revenue": round(4500 * scale, 2), "Usage_Units": 180000},
+        ]
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=["Customer", "Monthly_Revenue", "Usage_Units"])
+        writer.writeheader()
+        writer.writerows(sample_rows)
+        return Response(
+            content=buf.getvalue().encode("utf-8"),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="unitvector_minimal_3col_{currency}.csv"'},
+        )
+
     rows = load_preset_accounts(preset_id, currency)
     buf = io.StringIO()
     fieldnames = [
@@ -159,19 +189,45 @@ async def download_sample_csv(preset_id: str, currency: CurrencyMode = "INR") ->
     )
 
 
+@app.post("/api/inspect-upload")
+async def inspect_upload(file: UploadFile = File(...)) -> JSONResponse:
+    raw = await file.read()
+    if len(raw) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File exceeds 15 MB limit.")
+    try:
+        info = inspect_uploaded_table(raw, file.filename or "upload.csv")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not inspect file: {exc}") from exc
+    return JSONResponse(info)
+
+
 @app.post("/api/upload-csv")
 async def upload_csv(
     file: UploadFile = File(...),
+    secondary_file: UploadFile | None = File(None),
     account_name: str | None = Form(None),
     mrr: str | None = Form(None),
     cogs: str | None = Form(None),
     cac: str | None = Form(None),
     usage_units: str | None = Form(None),
     segment: str | None = Form(None),
+    churned: str | None = Form(None),
+    revenue_period: str = Form("monthly"),
+    total_monthly_cogs: float | None = Form(None),
+    avg_cac_override: float | None = Form(None),
 ) -> JSONResponse:
     raw = await file.read()
-    if len(raw) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File exceeds 10 MB limit.")
+    if len(raw) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File exceeds 15 MB limit.")
+
+    sec_bytes = None
+    sec_name = None
+    if secondary_file is not None and secondary_file.filename:
+        sec_bytes = await secondary_file.read()
+        sec_name = secondary_file.filename
+
     mapping = ColumnMapping(
         account_name=account_name,
         mrr=mrr,
@@ -179,9 +235,19 @@ async def upload_csv(
         cac=cac,
         usage_units=usage_units,
         segment=segment,
+        churned=churned,
     )
     try:
-        rows, detected, raw_columns = parse_uploaded_table(raw, file.filename or "upload.csv", mapping)
+        rows, detected, raw_columns, data_quality = parse_uploaded_table(
+            raw,
+            file.filename or "upload.csv",
+            mapping=mapping,
+            revenue_period=revenue_period,
+            total_monthly_cogs=total_monthly_cogs,
+            avg_cac_override=avg_cac_override,
+            secondary_bytes=sec_bytes,
+            secondary_filename=sec_name,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -193,6 +259,7 @@ async def upload_csv(
         "row_count": len(rows),
         "detected_columns": detected,
         "raw_columns": raw_columns,
+        "data_quality": data_quality,
         "suggested_defaults": {
             "starting_cash": round(total_mrr * 14.0, 2),
             "fixed_opex_monthly": round(total_mrr * 0.95, 2),
@@ -210,11 +277,12 @@ async def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     mc = run_monte_carlo(forensics, req.levers)
     pareto = compute_pareto_pricing_frontier(accounts, req.levers)
     tornado = compute_sensitivity_tornado(accounts, req.levers)
-    flags = _build_diligence_flags(forensics, mc)
+    flags = _build_diligence_flags(forensics, mc, req.data_quality)
 
     return {
         "dataset_name": name,
         "currency": req.currency,
+        "data_quality": req.data_quality,
         "forensics": _serialize_forensics_public(forensics),
         "montecarlo": mc,
         "pareto": pareto,
@@ -300,8 +368,9 @@ async def export_pdf(req: AnalyzeRequest) -> Response:
     mc = run_monte_carlo(forensics, req.levers, n_sims_override=2000)
     pareto = compute_pareto_pricing_frontier(accounts, req.levers)
     tornado = compute_sensitivity_tornado(accounts, req.levers)
+    flags = _build_diligence_flags(forensics, mc, req.data_quality)
 
-    pdf_bytes = build_executive_memo_pdf(name, req.currency, forensics, mc, pareto, tornado)
+    pdf_bytes = build_executive_memo_pdf(name, req.currency, forensics, mc, pareto, tornado, flags, req.data_quality)
     safe_slug = "".join(ch if ch.isalnum() else "_" for ch in name.lower()).strip("_") or "unitvector"
     return Response(
         content=pdf_bytes,

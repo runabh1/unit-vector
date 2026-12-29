@@ -217,15 +217,27 @@ def load_preset_accounts(preset_id: str, currency: CurrencyMode) -> list[dict[st
     return rows
 
 
-# Flexible column detection for user-uploaded CSV/JSON files
+# Flexible column detection for user-uploaded CSV/JSON/Excel files
 COLUMN_ALIASES = {
-    "account_name": ["account_name", "account", "customer", "customer_name", "company", "client", "name", "org"],
+    "account_name": [
+        "account_name", "account", "customer", "customer_name", "customer_id",
+        "company", "client", "org", "merchant", "email", "name",
+    ],
     "segment": ["segment", "tier_segment", "market_segment", "customer_type", "cohort"],
     "plan": ["plan", "tier", "subscription_plan", "package", "product"],
-    "mrr": ["mrr", "monthly_revenue", "revenue", "arr_monthly", "amount", "billing", "net_revenue", "rev"],
-    "cogs": ["cogs", "cost", "variable_cost", "compute_cost", "token_cost", "serve_cost", "direct_cost"],
+    "mrr": [
+        "mrr", "monthly_revenue", "net_revenue", "revenue", "arr_monthly",
+        "amount", "billing", "gross_amount", "net_billed", "rev", "arr",
+    ],
+    "cogs": [
+        "cogs", "cost", "variable_cost", "compute_cost", "token_cost",
+        "serve_cost", "direct_cost", "infra_cost", "aws_cost", "openai_cost",
+    ],
     "cac": ["cac", "acquisition_cost", "sales_cost", "marketing_cost"],
-    "usage_units": ["usage_units", "usage", "tokens", "api_calls", "requests", "volume", "units"],
+    "usage_units": [
+        "usage_units", "usage", "tokens", "api_calls", "requests",
+        "volume", "units", "credits", "events",
+    ],
     "tenure_months": ["tenure_months", "tenure", "months_active", "age_months", "months"],
     "churned": ["churned", "is_churned", "churn", "cancelled", "canceled", "inactive"],
 }
@@ -249,64 +261,177 @@ def detect_columns(columns: list[str]) -> dict[str, str | None]:
     return detected
 
 
-def parse_uploaded_table(
-    raw_bytes: bytes,
-    filename: str,
-    mapping: ColumnMapping | None = None,
-) -> tuple[list[dict[str, Any]], dict[str, str | None], list[str]]:
-    """Parse CSV or JSON bytes into canonical account rows."""
+def _read_dataframe(raw_bytes: bytes, filename: str) -> pd.DataFrame:
     lower_name = filename.lower()
     if lower_name.endswith(".json"):
         df = pd.read_json(io.BytesIO(raw_bytes))
+    elif lower_name.endswith((".xlsx", ".xls")):
+        df = pd.read_excel(io.BytesIO(raw_bytes))
+    elif lower_name.endswith(".tsv"):
+        df = pd.read_csv(io.BytesIO(raw_bytes), sep="\t")
     else:
         df = pd.read_csv(io.BytesIO(raw_bytes))
 
     if df.empty:
         raise ValueError("Uploaded file contains no rows.")
+    df.columns = [str(c).strip() for c in df.columns]
+    return df
 
+
+def inspect_uploaded_table(raw_bytes: bytes, filename: str) -> dict[str, Any]:
+    """Inspect headers, auto-detected mapping, and sample rows before final ingestion."""
+    df = _read_dataframe(raw_bytes, filename)
+    raw_columns = [str(c) for c in df.columns]
+    detected = detect_columns(raw_columns)
+    preview_df = df.head(4).fillna("")
+    preview_rows = [{str(k): str(v) for k, v in row.items()} for row in preview_df.to_dict(orient="records")]
+    return {
+        "filename": filename,
+        "row_count": len(df),
+        "raw_columns": raw_columns,
+        "detected_columns": detected,
+        "preview_rows": preview_rows,
+    }
+
+
+def _to_numeric_array(series: pd.Series, default: float = 0.0) -> np.ndarray:
+    cleaned = (
+        series.astype(str)
+        .str.replace(r"[₹$,\s]", "", regex=True)
+        .replace({"": np.nan, "nan": np.nan, "None": np.nan, "null": np.nan})
+    )
+    arr = pd.to_numeric(cleaned, errors="coerce").fillna(default).to_numpy(dtype=float)
+    return np.maximum(0.0, arr)
+
+
+def parse_uploaded_table(
+    raw_bytes: bytes,
+    filename: str,
+    mapping: ColumnMapping | None = None,
+    revenue_period: str = "monthly",
+    total_monthly_cogs: float | None = None,
+    avg_cac_override: float | None = None,
+    secondary_bytes: bytes | None = None,
+    secondary_filename: str | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, str | None], list[str], dict[str, Any]]:
+    """Parse CSV/JSON/Excel bytes (with optional cost/usage file join & total-bill allocation)."""
+    df = _read_dataframe(raw_bytes, filename)
     raw_columns = [str(c) for c in df.columns]
     detected = detect_columns(raw_columns)
     if mapping:
         for field_name, val in mapping.model_dump().items():
-            if val and val in raw_columns:
+            if val == "__NONE__":
+                detected[field_name] = None
+            elif val and val in raw_columns:
                 detected[field_name] = val
 
     if not detected["mrr"]:
         raise ValueError(
-            "Could not detect a revenue/MRR column. Include a column like 'mrr', 'revenue', or 'amount'."
+            "Could not detect a revenue/MRR column. Select one in the mapper or name it 'mrr', 'revenue', or 'amount'."
         )
 
-    def _to_num(series: pd.Series, default: float = 0.0) -> np.ndarray:
-        cleaned = (
-            series.astype(str)
-            .str.replace(r"[₹$,\s]", "", regex=True)
-            .replace({"": np.nan, "nan": np.nan, "None": np.nan})
-        )
-        arr = pd.to_numeric(cleaned, errors="coerce").fillna(default).to_numpy(dtype=float)
-        return np.maximum(0.0, arr)
+    mrr_arr = _to_numeric_array(df[detected["mrr"]], 0.0)
+    if revenue_period == "annual":
+        mrr_arr = mrr_arr / 12.0
 
-    mrr_arr = _to_num(df[detected["mrr"]], 0.0)
     if float(np.sum(mrr_arr)) <= 0:
         raise ValueError("Revenue/MRR column must contain positive numeric values.")
 
     n = len(df)
-    if detected["cogs"]:
-        cogs_arr = _to_num(df[detected["cogs"]], 0.0)
+    names = (
+        df[detected["account_name"]].astype(str).str.strip().tolist()
+        if detected["account_name"]
+        else [f"Account #{i+1:03d}" for i in range(n)]
+    )
+
+    # Optional secondary Cost / Usage CSV join on normalized account key
+    joined_matches = 0
+    sec_cogs_by_key: dict[str, float] = {}
+    sec_usage_by_key: dict[str, float] = {}
+    sec_cac_by_key: dict[str, float] = {}
+
+    if secondary_bytes and secondary_filename:
+        sec_df = _read_dataframe(secondary_bytes, secondary_filename)
+        sec_cols = [str(c) for c in sec_df.columns]
+        sec_det = detect_columns(sec_cols)
+        sec_key_col = sec_det["account_name"] or sec_cols[0]
+        keys = sec_df[sec_key_col].astype(str).str.strip().str.lower().tolist()
+
+        if sec_det["cogs"]:
+            vals = _to_numeric_array(sec_df[sec_det["cogs"]], 0.0)
+            for k, v in zip(keys, vals):
+                sec_cogs_by_key[k] = sec_cogs_by_key.get(k, 0.0) + float(v)
+        if sec_det["usage_units"]:
+            vals = _to_numeric_array(sec_df[sec_det["usage_units"]], 0.0)
+            for k, v in zip(keys, vals):
+                sec_usage_by_key[k] = sec_usage_by_key.get(k, 0.0) + float(v)
+        if sec_det["cac"]:
+            vals = _to_numeric_array(sec_df[sec_det["cac"]], 0.0)
+            for k, v in zip(keys, vals):
+                sec_cac_by_key[k] = float(v)
+
+    # Resolve usage_units first (needed if allocating total_monthly_cogs by usage!)
+    has_usage_col = bool(detected["usage_units"])
+    if has_usage_col:
+        usage_arr = _to_numeric_array(df[detected["usage_units"]], 0.0)
+    else:
+        usage_arr = np.zeros(n, dtype=float)
+
+    if sec_usage_by_key:
+        for i, nm in enumerate(names):
+            k = nm.lower()
+            if k in sec_usage_by_key:
+                usage_arr[i] = sec_usage_by_key[k]
+                joined_matches += 1
+        has_usage_col = has_usage_col or any(nm.lower() in sec_usage_by_key for nm in names)
+
+    # Resolve COGS with explicit transparency mode
+    has_direct_cogs = bool(detected["cogs"])
+    if has_direct_cogs:
+        cogs_arr = _to_numeric_array(df[detected["cogs"]], 0.0)
+        cogs_mode = "exact_per_account"
+    elif sec_cogs_by_key:
+        cogs_arr = np.zeros(n, dtype=float)
+        for i, nm in enumerate(names):
+            k = nm.lower()
+            if k in sec_cogs_by_key:
+                cogs_arr[i] = sec_cogs_by_key[k]
+                joined_matches += 1
+            else:
+                cogs_arr[i] = mrr_arr[i] * 0.25
+        cogs_mode = "joined_cost_ledger"
+    elif total_monthly_cogs is not None and total_monthly_cogs > 0:
+        if has_usage_col and float(np.sum(usage_arr)) > 0:
+            weights = usage_arr / float(np.sum(usage_arr))
+            cogs_arr = total_monthly_cogs * weights
+            cogs_mode = "usage_allocated_total_bill"
+        else:
+            weights = mrr_arr / float(np.sum(mrr_arr))
+            cogs_arr = total_monthly_cogs * weights
+            cogs_mode = "revenue_allocated_total_bill"
     else:
         cogs_arr = mrr_arr * 0.28
+        cogs_mode = "uniform_estimated"
 
-    if detected["cac"]:
-        cac_arr = _to_num(df[detected["cac"]], 0.0)
-    else:
-        cac_arr = mrr_arr * 4.5
-
-    if detected["usage_units"]:
-        usage_arr = _to_num(df[detected["usage_units"]], 1.0)
-    else:
+    if not has_usage_col:
         usage_arr = np.maximum(1.0, cogs_arr * 12.0)
 
+    # Resolve CAC
+    if detected["cac"]:
+        cac_arr = _to_numeric_array(df[detected["cac"]], 0.0)
+        cac_mode = "exact_per_account"
+    elif sec_cac_by_key:
+        cac_arr = np.array([sec_cac_by_key.get(nm.lower(), mrr_arr[i] * 4.5) for i, nm in enumerate(names)], dtype=float)
+        cac_mode = "joined_cac"
+    elif avg_cac_override is not None and avg_cac_override >= 0:
+        cac_arr = np.full(n, float(avg_cac_override), dtype=float)
+        cac_mode = "blended_avg_cac"
+    else:
+        cac_arr = mrr_arr * 4.5
+        cac_mode = "estimated_4_5x_mrr"
+
     if detected["tenure_months"]:
-        tenure_arr = np.maximum(1, _to_num(df[detected["tenure_months"]], 12.0)).astype(int)
+        tenure_arr = np.maximum(1, _to_numeric_array(df[detected["tenure_months"]], 12.0)).astype(int)
     else:
         tenure_arr = np.full(n, 12, dtype=int)
 
@@ -316,11 +441,6 @@ def parse_uploaded_table(
     else:
         churn_arr = np.zeros(n, dtype=bool)
 
-    names = (
-        df[detected["account_name"]].astype(str).tolist()
-        if detected["account_name"]
-        else [f"Account #{i+1:03d}" for i in range(n)]
-    )
     segments = (
         df[detected["segment"]].astype(str).tolist()
         if detected["segment"]
@@ -351,4 +471,11 @@ def parse_uploaded_table(
     if not rows:
         raise ValueError("No valid positive-revenue accounts found after parsing.")
 
-    return rows, detected, raw_columns
+    data_quality = {
+        "cogs_mode": cogs_mode,
+        "cac_mode": cac_mode,
+        "revenue_period": revenue_period,
+        "joined_matches": joined_matches,
+        "has_usage_signal": has_usage_col,
+    }
+    return rows, detected, raw_columns, data_quality

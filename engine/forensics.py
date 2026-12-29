@@ -34,6 +34,15 @@ def compute_hhi(values: np.ndarray) -> float:
     return float(np.sum(shares ** 2) * 10000.0)
 
 
+def valuation_multiple(arr_growth_pct: float, gm_pct: float, nrr_pct: float) -> float:
+    """Institutional SaaS/AI EV/ARR multiple anchored to ARR growth, Gross Margin, and NRR."""
+    base = 2.8
+    growth_premium = float(np.clip(arr_growth_pct * 0.095, -1.2, 11.0))
+    gm_premium = float(np.clip((gm_pct - 55.0) * 0.085, -2.0, 4.0))
+    nrr_premium = float(np.clip((nrr_pct - 100.0) * 0.11, -2.2, 5.5))
+    return float(np.clip(base + growth_premium + gm_premium + nrr_premium, 1.4, 24.0))
+
+
 def apply_levers_to_accounts(
     accounts: list[dict[str, Any]],
     levers: SimulationLevers,
@@ -240,16 +249,30 @@ def compute_pareto_pricing_frontier(
             res = apply_levers_to_accounts(accounts, trial)
             s = res["summary"]
 
-            # Effective annual churn drag from elasticity reduces forward 12m ARR retention
-            annual_retention = max(0.35, 1.0 - (s["weighted_monthly_churn_pct"] / 100.0) * 12.0)
-            net_12m_gp = s["monthly_gross_profit"] * 12.0 * (0.5 + 0.5 * annual_retention)
+            # Deterministic forward horizon ARR projection aligned with Monte Carlo engine
+            mrr_t = max(1.0, float(s["total_mrr"]))
+            avg_mrr_acct = mrr_t / max(1, int(s["account_count"]))
+            monthly_churn = np.clip(float(s["weighted_monthly_churn_pct"]) / 100.0, 0.004, 0.16)
+            monthly_exp = (0.08 + base_levers.expansion_lift_pp / 100.0) / 12.0
+            new_mrr = base_levers.new_logos_monthly * avg_mrr_acct
+            horizon = int(base_levers.horizon_months)
 
-            # Implied valuation multiple rewards Gross Margin & penalizes excess churn
-            implied_multiple = max(
-                2.0,
-                3.2 + (s["blended_gm_pct"] - 50.0) * 0.14 + (annual_retention - 0.72) * 14.0,
-            )
-            implied_ev = s["total_arr"] * implied_multiple
+            mrr_curr = mrr_t
+            mrr_12 = mrr_t
+            for m in range(1, horizon + 1):
+                mrr_curr = max(0.0, mrr_curr * (1.0 - monthly_churn + monthly_exp) + new_mrr)
+                if m == min(12, horizon):
+                    mrr_12 = mrr_curr
+
+            m_eval = min(12, horizon)
+            arr_growth_pct = ((mrr_12 / mrr_t) ** (12.0 / m_eval) - 1.0) * 100.0
+            nrr_pct = (1.0 - monthly_churn + monthly_exp) ** 12 * 100.0
+            implied_multiple = valuation_multiple(arr_growth_pct, float(s["blended_gm_pct"]), float(nrr_pct))
+            forward_arr = mrr_curr * 12.0
+            implied_ev = forward_arr * implied_multiple
+
+            annual_retention = max(0.35, 1.0 - monthly_churn * 12.0)
+            net_12m_gp = s["monthly_gross_profit"] * 12.0 * (0.5 + 0.5 * annual_retention)
             composite_score = net_12m_gp * 0.4 + implied_ev * 0.08 - s["annual_bleed"] * 1.5
 
             point = {
@@ -257,6 +280,7 @@ def compute_pareto_pricing_frontier(
                 "overage_threshold_pct": thresh,
                 "label": f"+{int(lift)}% / P{thresh} Cap" if thresh < 100 else f"+{int(lift)}% Flat",
                 "total_arr": s["total_arr"],
+                "forward_arr": round(forward_arr, 2),
                 "blended_gm_pct": s["blended_gm_pct"],
                 "toxic_count": s["toxic_count"],
                 "annual_bleed": s["annual_bleed"],

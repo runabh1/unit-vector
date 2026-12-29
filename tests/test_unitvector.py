@@ -1,12 +1,14 @@
-"""Comprehensive mathematical and API integration tests for UnitVector."""
+"""Comprehensive mathematical, ingestion, and API integration tests for UnitVector."""
 
 from __future__ import annotations
 
+import io
 import numpy as np
+import pandas as pd
 from fastapi.testclient import TestClient
 
 from app import app
-from engine.datasets import load_preset_accounts, parse_uploaded_table
+from engine.datasets import inspect_uploaded_table, load_preset_accounts, parse_uploaded_table
 from engine.forensics import (
     apply_levers_to_accounts,
     compute_gini,
@@ -55,12 +57,18 @@ def test_monte_carlo_percentile_ordering_and_bounds() -> None:
     assert mc["kpis"]["implied_ev_p10"] <= mc["kpis"]["implied_ev_p50"] <= mc["kpis"]["implied_ev_p90"]
 
 
-def test_pareto_and_tornado_outputs() -> None:
+def test_pareto_aligns_with_montecarlo_and_tornado_sorted() -> None:
     accts = load_preset_accounts("paypulse", "INR")
     levers = SimulationLevers(starting_cash=60_000_000.0, fixed_opex_monthly=6_500_000.0)
     pareto = compute_pareto_pricing_frontier(accts, levers)
     assert len(pareto["frontier"]) == 27
     assert pareto["recommended"] is not None
+
+    # Baseline point on Pareto frontier should be within reasonable proximity of Monte Carlo EV P50
+    base_pt = next(p for p in pareto["frontier"] if p["price_lift_pct"] == 0.0 and p["overage_threshold_pct"] == 100)
+    mc = run_monte_carlo(apply_levers_to_accounts(accts, levers), levers, n_sims_override=1200)
+    ratio = base_pt["implied_ev"] / max(1.0, mc["kpis"]["implied_ev_p50"])
+    assert 0.75 <= ratio <= 1.35
 
     tornado = compute_sensitivity_tornado(accts, levers)
     assert len(tornado) == 6
@@ -68,18 +76,51 @@ def test_pareto_and_tornado_outputs() -> None:
     assert swings == sorted(swings, reverse=True)
 
 
-def test_csv_ingestion_auto_maps_dirty_currency() -> None:
+def test_csv_annual_normalization_and_usage_allocated_cogs() -> None:
     csv_bytes = (
-        "Customer,Monthly_Revenue,Compute_Cost,CAC,Tokens,Market_Segment,Cancelled\n"
-        "Alpha Corp,\"₹1,20,000\",\"₹1,45,000\",\"₹4,00,000\",950000,Enterprise,no\n"
-        "Beta Labs,\"₹45,000\",\"₹12,000\",\"₹1,10,000\",120000,SMB,yes\n"
+        "Customer,Annual_Billing,Tokens,Cancelled\n"
+        "Whale Corp,\"₹12,00,000\",900000,no\n"
+        "Light Labs,\"₹12,00,000\",100000,yes\n"
     ).encode("utf-8")
-    rows, detected, _ = parse_uploaded_table(csv_bytes, "ledger.csv")
+    rows, detected, _, dq = parse_uploaded_table(
+        csv_bytes,
+        "stripe_annual.csv",
+        revenue_period="annual",
+        total_monthly_cogs=150000.0,
+    )
     assert len(rows) == 2
-    assert detected["mrr"] == "Monthly_Revenue"
-    assert rows[0]["mrr"] == 120000.0
-    assert rows[0]["cogs"] == 145000.0
-    assert rows[1]["churned"] is True
+    assert detected["mrr"] == "Annual_Billing"
+    assert abs(rows[0]["mrr"] - 100000.0) < 1e-6
+    # Whale Corp consumed 90% of tokens -> 90% of 150,000 = 135,000 COGS -> negative margin!
+    assert abs(rows[0]["cogs"] - 135000.0) < 1e-6
+    assert abs(rows[1]["cogs"] - 15000.0) < 1e-6
+    assert dq["cogs_mode"] == "usage_allocated_total_bill"
+
+
+def test_dual_csv_join_and_xlsx_support() -> None:
+    billing_df = pd.DataFrame([
+        {"Account": "Alpha Co", "MRR": 50000},
+        {"Account": "Beta Co", "MRR": 80000},
+    ])
+    xlsx_buf = io.BytesIO()
+    billing_df.to_excel(xlsx_buf, index=False)
+    xlsx_bytes = xlsx_buf.getvalue()
+
+    info = inspect_uploaded_table(xlsx_bytes, "billing.xlsx")
+    assert info["row_count"] == 2
+    assert "MRR" in info["raw_columns"]
+
+    sec_csv = b"customer_name,aws_cost,api_calls\nalpha co,72000,500000\nbeta co,18000,90000\n"
+    rows, _, _, dq = parse_uploaded_table(
+        xlsx_bytes,
+        "billing.xlsx",
+        secondary_bytes=sec_csv,
+        secondary_filename="aws_costs.csv",
+    )
+    assert rows[0]["cogs"] == 72000.0
+    assert rows[1]["cogs"] == 18000.0
+    assert dq["cogs_mode"] == "joined_cost_ledger"
+    assert dq["joined_matches"] >= 2
 
 
 def test_api_endpoints_and_pdf_export() -> None:
@@ -103,7 +144,10 @@ def test_api_endpoints_and_pdf_export() -> None:
     assert stress_res.status_code == 200
     assert len(stress_res.json()["scenarios"]) == 4
 
-    pdf_res = client.post("/api/export-pdf", json={"preset_id": "apex_ai", "currency": "INR"})
+    pdf_res = client.post(
+        "/api/export-pdf",
+        json={"preset_id": "apex_ai", "currency": "INR", "data_quality": {"cogs_mode": "uniform_estimated"}},
+    )
     assert pdf_res.status_code == 200
     assert pdf_res.headers["content-type"] == "application/pdf"
     assert pdf_res.content[:4] == b"%PDF"
@@ -111,6 +155,17 @@ def test_api_endpoints_and_pdf_export() -> None:
     csv_res = client.get("/api/sample-csv/apex_ai?currency=USD")
     assert csv_res.status_code == 200
     assert "account_id,account_name" in csv_res.text
+
+    minimal_res = client.get("/api/sample-csv/minimal?currency=INR")
+    assert minimal_res.status_code == 200
+    assert "Customer,Monthly_Revenue,Usage_Units" in minimal_res.text
+
+    inspect_res = client.post(
+        "/api/inspect-upload",
+        files={"file": ("sample.csv", csv_res.content, "text/csv")},
+    )
+    assert inspect_res.status_code == 200
+    assert inspect_res.json()["row_count"] == 180
 
     upload_res = client.post(
         "/api/upload-csv",

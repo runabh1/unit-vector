@@ -758,11 +758,149 @@ input[type="range"] {
 
 .modal-card {
   width: min(520px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
   background: #fdfbf8;
   border: 1px solid var(--border-glass);
   border-radius: 22px;
   padding: 22px;
   box-shadow: 0 24px 50px rgba(30, 36, 51, 0.16);
+}
+
+.modal-card-wide {
+  width: min(680px, 94vw);
+}
+
+.sub-status-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+}
+
+.dq-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--royal-soft);
+  color: var(--royal);
+  border: 1px solid rgba(67, 56, 202, 0.18);
+}
+
+.inspect-banner {
+  background: rgba(67, 56, 202, 0.08);
+  border: 1px solid rgba(67, 56, 202, 0.18);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--royal);
+  margin-bottom: 12px;
+}
+
+.mapper-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.map-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.map-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.map-field select,
+.map-field input {
+  background: #ffffff;
+  border: 1px solid var(--border-hair);
+  border-radius: 10px;
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--text);
+  outline: none;
+}
+
+.optional-enrich {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(245, 242, 238, 0.72);
+  border: 1px solid var(--border-hair);
+}
+
+.enrich-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.data-table tbody tr {
+  cursor: pointer;
+}
+
+.acct-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.acct-stat-box {
+  background: rgba(245, 242, 238, 0.7);
+  border: 1px solid var(--border-hair);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.acct-stat-box span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.acct-stat-box strong {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  color: var(--text);
+}
+
+.acct-advice-box {
+  background: rgba(67, 56, 202, 0.07);
+  border-left: 3.5px solid var(--royal);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.toast-banner {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--text);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+  z-index: 80;
 }
 
 .modal-head {

@@ -49,6 +49,7 @@ class AnalyzeRequest(BaseModel):
     levers: SimulationLevers = Field(default_factory=SimulationLevers)
     custom_rows: Optional[list[dict]] = None
     dataset_name: Optional[str] = None
+    data_quality: Optional[dict] = None
 
 
 class StressTestRequest(BaseModel):
@@ -57,6 +58,7 @@ class StressTestRequest(BaseModel):
     levers: SimulationLevers = Field(default_factory=SimulationLevers)
     custom_rows: Optional[list[dict]] = None
     dataset_name: Optional[str] = None
+    data_quality: Optional[dict] = None
 
 
 class ColumnMapping(BaseModel):

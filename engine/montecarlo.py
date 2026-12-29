@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 import numpy as np
 
-from engine.forensics import apply_levers_to_accounts
+from engine.forensics import apply_levers_to_accounts, valuation_multiple
 from engine.models import SimulationLevers
 
 
@@ -19,15 +19,6 @@ def _format_summary_stats(paths: np.ndarray) -> dict[str, list[float]]:
         "p75": [round(float(v), 2) for v in pcts[3]],
         "p95": [round(float(v), 2) for v in pcts[4]],
     }
-
-
-def _valuation_multiple(arr_growth_pct: float, gm_pct: float, nrr_pct: float) -> float:
-    """Institutional SaaS/AI EV/ARR multiple anchored to Rule-of-40, Gross Margin, and NRR."""
-    base = 2.8
-    growth_premium = np.clip(arr_growth_pct * 0.095, -1.2, 11.0)
-    gm_premium = np.clip((gm_pct - 55.0) * 0.085, -2.0, 4.0)
-    nrr_premium = np.clip((nrr_pct - 100.0) * 0.11, -2.2, 5.5)
-    return float(np.clip(base + growth_premium + gm_premium + nrr_premium, 1.4, 24.0))
 
 
 def run_monte_carlo(
@@ -158,9 +149,9 @@ def run_monte_carlo(
 
     # Implied Enterprise Value at Month 12 (or horizon)
     end_arr_pcts = np.percentile(arr_paths[:, -1], [10, 50, 90])
-    mult_p10 = _valuation_multiple(float(np.percentile(arr_growth_pct, 10)), summary["blended_gm_pct"], nrr_pct - 6.0)
-    mult_p50 = _valuation_multiple(median_growth_pct, summary["blended_gm_pct"], nrr_pct)
-    mult_p90 = _valuation_multiple(float(np.percentile(arr_growth_pct, 90)), summary["blended_gm_pct"] + 4.0, nrr_pct + 6.0)
+    mult_p10 = valuation_multiple(float(np.percentile(arr_growth_pct, 10)), summary["blended_gm_pct"], nrr_pct - 6.0)
+    mult_p50 = valuation_multiple(median_growth_pct, summary["blended_gm_pct"], nrr_pct)
+    mult_p90 = valuation_multiple(float(np.percentile(arr_growth_pct, 90)), summary["blended_gm_pct"] + 4.0, nrr_pct + 6.0)
 
     ev_p10 = float(end_arr_pcts[0] * mult_p10)
     ev_p50 = float(end_arr_pcts[1] * mult_p50)

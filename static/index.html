@@ -114,11 +114,16 @@
               <button type="button" data-currency="INR" class="active">&#8377; INR</button>
               <button type="button" data-currency="USD">$ USD</button>
             </div>
-            <button type="button" id="openUploadBtn" class="btn-circle" title="Upload CSV or JSON" aria-label="Upload CSV or JSON">&#8679;</button>
+            <button type="button" id="openUploadBtn" class="btn-circle" title="Upload CSV, Excel, or JSON" aria-label="Upload CSV, Excel, or JSON">&#8679;</button>
+            <button type="button" id="copySummaryBtn" class="btn-circle" title="Copy Investor Summary" aria-label="Copy Investor Summary">&#128203;</button>
             <button type="button" id="exportPdfBtn" class="btn-circle" title="Export Board Memo PDF" aria-label="Export Board Memo PDF">&#128196;</button>
             <button type="button" id="applyOptimalBtn" class="btn-optimal">&#9889; Apply Optimal</button>
           </div>
         </header>
+        <div class="sub-status-row" id="dataQualityRow" hidden>
+          <span class="dq-pill" id="dataQualityBadge">--</span>
+          <button type="button" id="clearCustomBtn" class="reset-link">Clear Uploaded Data</button>
+        </div>
 
         <!-- Unified Creamy Segmented KPI Strip (Matching Reference) -->
         <section class="kpi-strip-card" aria-label="Executive metrics">
@@ -360,25 +365,117 @@
     </div>
   </div>
 
-  <!-- CSV / JSON Upload Modal -->
+  <!-- 2-Step Smart Upload & Column Mapper Modal -->
   <div class="modal-backdrop" id="uploadModal" hidden>
-    <div class="modal-card">
+    <div class="modal-card modal-card-wide">
       <div class="modal-head">
         <h3>Ingest Company Revenue &amp; Cost Ledger</h3>
         <button type="button" id="closeUploadBtn" class="icon-close">&times;</button>
       </div>
       <p class="modal-desc">
-        Upload any Stripe, billing, or SaaS unit-economics CSV/JSON (100% local processing). Auto-maps
-        <code>mrr/revenue</code>, <code>cogs/cost</code>, <code>cac</code>, <code>usage_units</code>, <code>segment</code>, and <code>churned</code>.
+        Upload any Stripe, Razorpay, Zoho, Tally, or Excel export (<code>.csv</code>, <code>.xlsx</code>, <code>.json</code> &mdash; 100% local processing).
       </p>
-      <div class="dropzone" id="dropzone">
-        <input type="file" id="csvFileInput" accept=".csv,.json" hidden />
-        <div class="dropzone-title">Drop CSV or JSON file here, or <span class="link-inline" id="browseFileLink">browse</span></div>
-        <div class="dropzone-sub">Need a template? <a href="#" id="downloadSampleLink">Download active preset CSV</a></div>
+
+      <!-- Step 1: Drop Primary Billing File -->
+      <div id="uploadStep1">
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="csvFileInput" accept=".csv,.tsv,.json,.xlsx,.xls" hidden />
+          <div class="dropzone-title">Drop CSV, Excel (.xlsx), or JSON here, or <span class="link-inline" id="browseFileLink">browse</span></div>
+          <div class="dropzone-sub">
+            Templates: <a href="#" id="downloadSampleLink">Full Preset CSV</a> &middot; <a href="#" id="downloadMinimalLink">Minimal 3-Column CSV</a>
+          </div>
+        </div>
       </div>
+
+      <!-- Step 2: Column Mapper + Optional Cost Join / Total Infra Bill -->
+      <div id="uploadStep2" hidden>
+        <div class="inspect-banner" id="inspectMeta">--</div>
+
+        <div class="mapper-grid">
+          <div class="map-field">
+            <label for="mapAccount">Account / Customer</label>
+            <select id="mapAccount"></select>
+          </div>
+          <div class="map-field">
+            <label for="mapMrr">Revenue / Amount *</label>
+            <select id="mapMrr"></select>
+          </div>
+          <div class="map-field">
+            <label for="mapPeriod">Revenue Basis</label>
+            <select id="mapPeriod">
+              <option value="monthly">Monthly (MRR)</option>
+              <option value="annual">Annual (ARR &divide; 12)</option>
+            </select>
+          </div>
+          <div class="map-field">
+            <label for="mapCogs">Variable Cost / COGS</label>
+            <select id="mapCogs"></select>
+          </div>
+          <div class="map-field">
+            <label for="mapUsage">Usage Units (Tokens / API)</label>
+            <select id="mapUsage"></select>
+          </div>
+          <div class="map-field">
+            <label for="mapCac">CAC (Optional)</label>
+            <select id="mapCac"></select>
+          </div>
+          <div class="map-field">
+            <label for="mapSegment">Segment (Optional)</label>
+            <select id="mapSegment"></select>
+          </div>
+          <div class="map-field">
+            <label for="mapChurned">Churned Flag (Optional)</label>
+            <select id="mapChurned"></select>
+          </div>
+        </div>
+
+        <div class="optional-enrich">
+          <div class="enrich-title">No COGS column in your Stripe/Razorpay export? Enrich in 1 click:</div>
+          <div class="mapper-grid">
+            <div class="map-field">
+              <label for="totalMonthlyCogsInput">Total Monthly Infra / AI Bill (<span class="curr-unit">INR</span>)</label>
+              <input type="number" id="totalMonthlyCogsInput" step="any" min="0" placeholder="e.g. 450000 (allocated by usage)" />
+            </div>
+            <div class="map-field">
+              <label for="avgCacInput">Blended Avg CAC (<span class="curr-unit">INR</span>)</label>
+              <input type="number" id="avgCacInput" step="any" min="0" placeholder="Optional override" />
+            </div>
+          </div>
+          <div class="map-field" style="margin-top:8px">
+            <label for="secondaryFileInput">Or join a 2nd AWS / OpenAI / Usage CSV (matches on Customer Name):</label>
+            <input type="file" id="secondaryFileInput" accept=".csv,.tsv,.json,.xlsx,.xls" />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="backUploadStepBtn" class="btn-soft">&larr; Choose Different File</button>
+          <button type="button" id="confirmUploadBtn" class="btn-optimal">Run Forensic Audit &rarr;</button>
+        </div>
+      </div>
+
       <div class="upload-status" id="uploadStatus"></div>
     </div>
   </div>
+
+  <!-- Account Drill-Down Diagnostic Modal -->
+  <div class="modal-backdrop" id="accountModal" hidden>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="acctModalTitle">Account Diagnostics</h3>
+          <div class="card-sub" id="acctModalSubtitle">--</div>
+        </div>
+        <button type="button" id="closeAccountBtn" class="icon-close">&times;</button>
+      </div>
+      <div class="acct-kpi-grid" id="acctModalGrid"></div>
+      <div class="acct-advice-box" id="acctModalAdvice"></div>
+      <div class="modal-actions">
+        <button type="button" id="acctModalApplyCapBtn" class="btn-optimal">&#9889; Simulate P85 Usage Cap</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-banner" id="toastBanner" hidden></div>
 
   <script src="/static/app.js"></script>
 </body>

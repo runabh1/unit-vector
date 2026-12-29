@@ -1,4 +1,6 @@
-/* UnitVector Interactive Quantitative War-Room Client (Creamy Frosted Glass Edition) */
+/* UnitVector Interactive Quantitative War-Room Client (Zero-Flaw Production Edition) */
+
+const STORAGE_KEY = "unitvector_custom_ledger_v1";
 
 const state = {
   presets: [],
@@ -7,6 +9,8 @@ const state = {
   fanMode: "cash",
   customRows: null,
   datasetName: null,
+  dataQuality: null,
+  pendingFile: null,
   analysis: null,
   stress: null,
   debounceTimer: null,
@@ -21,6 +25,17 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const el = $("toastBanner");
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => {
+    el.hidden = true;
+  }, 3200);
+}
 
 function fmtMoney(val, currency = state.currency) {
   const num = Number(val || 0);
@@ -119,6 +134,25 @@ function resetStrategicSliders() {
   updateSliderReadouts();
 }
 
+function updateDataQualityBanner() {
+  const row = $("dataQualityRow");
+  const badge = $("dataQualityBadge");
+  if (!state.customRows) {
+    row.hidden = true;
+    return;
+  }
+  row.hidden = false;
+  const dq = state.dataQuality || {};
+  const modeMap = {
+    exact_per_account: "Exact Per-Account COGS",
+    joined_cost_ledger: `Merged 2nd Cost/Usage File (${dq.joined_matches || 0} matched)`,
+    usage_allocated_total_bill: "Total Infra Bill Allocated by Usage",
+    revenue_allocated_total_bill: "Total Infra Bill Allocated by Revenue",
+    uniform_estimated: "Uniform 28% COGS Estimate (Add Cost/Usage CSV for Whale Bleed)",
+  };
+  badge.textContent = `Ledger: ${state.datasetName} · ${modeMap[dq.cogs_mode] || "Custom"} · ${dq.revenue_period === "annual" ? "Annual ÷ 12" : "Monthly MRR"}`;
+}
+
 async function fetchPresets(applyDefaults = true) {
   const res = await fetch(`/api/presets?currency=${state.currency}`);
   const data = await res.json();
@@ -146,6 +180,7 @@ async function fetchPresets(applyDefaults = true) {
       applyDefaultsToInputs(active.defaults);
     }
   }
+  updateDataQualityBanner();
 }
 
 async function runAnalysis() {
@@ -157,6 +192,7 @@ async function runAnalysis() {
     levers: readLevers(),
     custom_rows: state.customRows,
     dataset_name: state.datasetName,
+    data_quality: state.dataQuality,
   };
 
   const res = await fetch("/api/analyze", {
@@ -166,6 +202,7 @@ async function runAnalysis() {
   });
   if (!res.ok) {
     $("simStatus").textContent = "Analysis error";
+    showToast("Analysis request failed.");
     return;
   }
   state.analysis = await res.json();
@@ -181,6 +218,7 @@ async function runStressTest() {
     levers: readLevers(),
     custom_rows: state.customRows,
     dataset_name: state.datasetName,
+    data_quality: state.dataQuality,
   };
   const res = await fetch("/api/stress-test", {
     method: "POST",
@@ -278,7 +316,6 @@ function drawFanChart() {
   const xOf = (m) => pad.left + (m / Math.max(1, months.length - 1)) * plotW;
   const yOf = (v) => pad.top + (1 - (v - minY) / (maxY - minY)) * plotH;
 
-  // Soft dashed gridlines matching reference
   ctx.save();
   ctx.setLineDash([3, 4]);
   ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
@@ -331,7 +368,6 @@ function drawFanChart() {
   drawBand(fan.p5, fan.p95, isCash ? "rgba(67, 56, 202, 0.08)" : "rgba(22, 163, 74, 0.09)");
   drawBand(fan.p25, fan.p75, isCash ? "rgba(67, 56, 202, 0.16)" : "rgba(22, 163, 74, 0.17)");
 
-  // Soft pastel gradient area below P50
   const grad = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
   grad.addColorStop(0, isCash ? "rgba(67, 56, 202, 0.14)" : "rgba(22, 163, 74, 0.14)");
   grad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
@@ -347,7 +383,6 @@ function drawFanChart() {
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // P50 Median smooth stroke
   ctx.beginPath();
   months.forEach((m, i) => {
     const x = xOf(m), y = yOf(fan.p50[i]);
@@ -358,7 +393,6 @@ function drawFanChart() {
   ctx.lineWidth = 2.6;
   ctx.stroke();
 
-  // X ticks
   ctx.fillStyle = "#7c879d";
   ctx.font = "11px JetBrains Mono, monospace";
   ctx.textAlign = "center";
@@ -460,8 +494,18 @@ function renderDiligenceFlags() {
 }
 
 function drawScatterChart() {
-  const accts = state.analysis?.forensics?.accounts || [];
-  if (!accts.length) return;
+  const allAccts = state.analysis?.forensics?.accounts || [];
+  if (!allAccts.length) return;
+
+  // Stratified sample up to 600 points (keeping 100% of Toxic Bleeders) for 60fps on massive CSVs
+  let accts = allAccts;
+  if (allAccts.length > 600) {
+    const toxic = allAccts.filter((a) => a.contrib_margin < 0).slice(0, 260);
+    const others = allAccts.filter((a) => a.contrib_margin >= 0);
+    const step = Math.max(1, Math.floor(others.length / (600 - toxic.length)));
+    accts = toxic.concat(others.filter((_, idx) => idx % step === 0)).slice(0, 600);
+  }
+
   const canvas = $("scatterCanvas");
   const { ctx, w, h } = setupCanvas(canvas);
   const pad = { top: 18, right: 20, bottom: 34, left: 66 };
@@ -588,12 +632,48 @@ function drawLorenzChart() {
   curve.forEach((pt) => {
     const x = xOf(pt.pop_pct), y = yOf(pt.rev_pct);
     ctx.beginPath();
-    ctx.arc(x, y, 3.8, 0, Math.PI * 2);
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
     ctx.fillStyle = "#4338ca";
     ctx.fill();
     pts.push({ x, y, pt });
   });
   state.hoverPoints.lorenz = pts;
+}
+
+function openAccountDrilldown(acct) {
+  $("acctModalTitle").textContent = acct.account_name;
+  $("acctModalSubtitle").textContent = `${acct.segment} · ${acct.plan} · ${acct.cohort}`;
+
+  const metrics = [
+    ["Effective MRR", fmtMoney(acct.mrr_eff)],
+    ["Variable COGS", fmtMoney(acct.cogs_eff)],
+    ["Net Margin", `${fmtMoney(acct.contrib_margin)} (${acct.margin_pct.toFixed(1)}%)`],
+    ["Implied LTV", fmtMoney(acct.ltv)],
+    ["CAC Payback", acct.payback_months >= 900 ? "Never (Negative)" : `${acct.payback_months} mo`],
+    ["Usage Units", Math.round(acct.usage_units).toLocaleString()],
+  ];
+
+  $("acctModalGrid").innerHTML = metrics
+    .map(
+      ([lbl, val]) => `
+      <div class="acct-stat-box">
+        <span>${lbl}</span>
+        <strong>${val}</strong>
+      </div>`
+    )
+    .join("");
+
+  let advice = "";
+  if (acct.contrib_margin < 0) {
+    const gap = Math.abs(acct.contrib_margin) + acct.mrr_eff * 0.35;
+    advice = `<strong>Toxic Bleeder Alert:</strong> Serving this account costs <strong>${fmtMoney(acct.cogs_eff)}/mo</strong> vs. <strong>${fmtMoney(acct.mrr_eff)}/mo</strong> billed. Applying a P85/P60 usage overage fee of ~<strong>${fmtMoney(gap)}/mo</strong> (or migrating them to dedicated usage pricing) flips this account to a healthy ~35%+ gross margin.`;
+  } else if (acct.payback_months > 18) {
+    advice = `<strong>Slow-Payback Alert:</strong> Margin is positive (${acct.margin_pct.toFixed(1)}%), but acquisition cost (${fmtMoney(acct.cac_eff)}) takes ${acct.payback_months} months to recover. Push for annual upfront billing or reduce onboarding CAC.`;
+  } else {
+    advice = `<strong>Healthy / Compounding Account:</strong> Strong unit margin (${acct.margin_pct.toFixed(1)}%) and ${acct.ltv_cac}x LTV:CAC. Ideal candidate for seat or AI-addon expansion.`;
+  }
+  $("acctModalAdvice").innerHTML = advice;
+  $("accountModal").hidden = false;
 }
 
 function renderAccountsTable() {
@@ -618,10 +698,11 @@ function renderAccountsTable() {
     return "cohort-healthy";
   };
 
-  $("accountsTbody").innerHTML = filtered
+  const tbody = $("accountsTbody");
+  tbody.innerHTML = filtered
     .map(
       (a) => `
-      <tr>
+      <tr data-acct-id="${a.account_id}" title="Click for account turnaround diagnostics">
         <td><strong>${a.account_name}</strong></td>
         <td>${a.segment}</td>
         <td>${a.plan}</td>
@@ -634,6 +715,13 @@ function renderAccountsTable() {
       </tr>`
     )
     .join("");
+
+  tbody.querySelectorAll("tr[data-acct-id]").forEach((tr) => {
+    tr.addEventListener("click", () => {
+      const target = filtered.find((x) => x.account_id === tr.dataset.acctId);
+      if (target) openAccountDrilldown(target);
+    });
+  });
 }
 
 function drawParetoChart() {
@@ -642,7 +730,7 @@ function drawParetoChart() {
   const pts = pareto.frontier || [];
   const rec = pareto.recommended;
   if (rec) {
-    $("paretoCallout").textContent = `Optimal: ${rec.label} \u2192 ${rec.blended_gm_pct}% GM \u00B7 ${fmtMoney(rec.implied_ev)} EV`;
+    $("paretoCallout").textContent = `Optimal: ${rec.label} \u2192 ${rec.blended_gm_pct}% GM \u00B7 ${fmtMoney(rec.implied_ev)} 24m EV`;
   }
 
   const canvas = $("paretoCanvas");
@@ -687,16 +775,16 @@ function drawParetoChart() {
     const y = yOf(p.implied_ev);
     const isRec = rec && p.label === rec.label;
     ctx.beginPath();
-    ctx.arc(x, y, isRec ? 8 : p.is_current ? 6.5 : 4.5, 0, Math.PI * 2);
+    ctx.arc(x, y, isRec ? 8 : p.is_current ? 6.5 : 4.8, 0, Math.PI * 2);
     ctx.fillStyle = isRec
       ? "#16a34a"
       : p.is_current
       ? "#d97706"
       : p.price_lift_pct === 0
-      ? "rgba(14, 165, 233, 0.72)"
+      ? "rgba(14, 165, 233, 0.75)"
       : p.price_lift_pct === 8
-      ? "rgba(67, 56, 202, 0.75)"
-      : "rgba(225, 29, 72, 0.68)";
+      ? "rgba(67, 56, 202, 0.78)"
+      : "rgba(225, 29, 72, 0.70)";
     ctx.fill();
 
     if (isRec) {
@@ -807,6 +895,12 @@ function renderStressTab() {
     }
   });
 
+  state.hoverPoints.stress = months.map((m, i) => ({
+    x: xOf(m),
+    month: m,
+    rows: scenarios.map((sc) => ({ label: sc.label, val: sc.cash_p50[i] })),
+  }));
+
   $("stressTbody").innerHTML = scenarios
     .map(
       (sc) => `
@@ -835,7 +929,7 @@ function renderAll() {
   renderSegmentCards();
 }
 
-/* ==================== INTERACTIVE HOVER TOOLTIPS ==================== */
+/* ==================== INTERACTIVE HOVER TOOLTIPS (ALL 6 CHARTS) ==================== */
 
 function attachCanvasHover(canvasId, tooltipId, handler) {
   const canvas = $(canvasId);
@@ -851,8 +945,8 @@ function attachCanvasHover(canvasId, tooltipId, handler) {
     }
     tip.innerHTML = html;
     tip.style.opacity = "1";
-    const left = Math.min(rect.width - 210, Math.max(8, mx + 14));
-    const top = Math.min(rect.height - 80, Math.max(8, my - 18));
+    const left = Math.min(rect.width - 230, Math.max(8, mx + 14));
+    const top = Math.min(rect.height - 95, Math.max(8, my - 18));
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
   });
@@ -893,6 +987,16 @@ function bindTooltips() {
     return `<strong>${best.account_name}</strong> (${best.cohort})<br>MRR: ${fmtMoney(best.mrr_eff)} · COGS: ${fmtMoney(best.cogs_eff)}<br>Margin: ${fmtMoney(best.contrib_margin)} (${best.margin_pct}%)`;
   });
 
+  attachCanvasHover("lorenzCanvas", "lorenzTooltip", (mx, my) => {
+    let best = null, bestD = 324;
+    for (const p of state.hoverPoints.lorenz) {
+      const d = (p.x - mx) ** 2 + (p.y - my) ** 2;
+      if (d < bestD) { bestD = d; best = p.pt; }
+    }
+    if (!best) return null;
+    return `Bottom <strong>${best.pop_pct}%</strong> of accounts<br>Generate <strong>${best.rev_pct}%</strong> of revenue`;
+  });
+
   attachCanvasHover("paretoCanvas", "paretoTooltip", (mx, my) => {
     let best = null, bestD = 225;
     for (const p of state.hoverPoints.pareto) {
@@ -900,17 +1004,118 @@ function bindTooltips() {
       if (d < bestD) { bestD = d; best = p.pt; }
     }
     if (!best) return null;
-    return `<strong>${best.label}</strong><br>GM: ${best.blended_gm_pct}% · Toxic: ${best.toxic_count}<br>ARR: ${fmtMoney(best.total_arr)}<br>EV: ${fmtMoney(best.implied_ev)} (${best.implied_multiple}x)`;
+    return `<strong>${best.label}</strong> (click to apply)<br>GM: ${best.blended_gm_pct}% · Toxic: ${best.toxic_count}<br>24m ARR: ${fmtMoney(best.forward_arr || best.total_arr)}<br>24m EV: ${fmtMoney(best.implied_ev)} (${best.implied_multiple}x)`;
+  });
+
+  $("paretoCanvas").addEventListener("click", (e) => {
+    const rect = $("paretoCanvas").getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    let best = null, bestD = 256;
+    for (const p of state.hoverPoints.pareto) {
+      const d = (p.x - mx) ** 2 + (p.y - my) ** 2;
+      if (d < bestD) { bestD = d; best = p.pt; }
+    }
+    if (!best) return;
+    $("priceLift").value = best.price_lift_pct;
+    $("overageCap").value = best.overage_threshold_pct;
+    updateSliderReadouts();
+    runAnalysis();
+    showToast(`Applied ${best.label}`);
+  });
+
+  attachCanvasHover("stressCanvas", "stressTooltip", (mx) => {
+    const pts = state.hoverPoints.stress;
+    if (!pts.length) return null;
+    let best = pts[0], bestDist = Infinity;
+    for (const p of pts) {
+      const d = Math.abs(p.x - mx);
+      if (d < bestDist) { bestDist = d; best = p; }
+    }
+    if (bestDist > 26) return null;
+    return `<strong>Month ${best.month} Cash (P50)</strong><br>` + best.rows.map((r) => `${r.label}: ${fmtMoney(r.val)}`).join("<br>");
   });
 }
 
-/* ==================== EVENTS & ACTIONS ==================== */
+/* ==================== 2-STEP SMART UPLOAD & MAPPER ==================== */
 
-async function handleFileUpload(file) {
+function populateMappingSelect(selectId, columns, detectedValue, required = false) {
+  const sel = $(selectId);
+  sel.innerHTML = "";
+  if (!required) {
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "__NONE__";
+    noneOpt.textContent = "— Not in file —";
+    sel.appendChild(noneOpt);
+  }
+  columns.forEach((col) => {
+    const opt = document.createElement("option");
+    opt.value = col;
+    opt.textContent = col;
+    sel.appendChild(opt);
+  });
+  sel.value = detectedValue && columns.includes(detectedValue) ? detectedValue : (required ? columns[0] : "__NONE__");
+}
+
+async function inspectPrimaryFile(file) {
   if (!file) return;
-  $("uploadStatus").textContent = "Parsing and validating ledger...";
+  state.pendingFile = file;
+  $("uploadStatus").style.color = "var(--royal)";
+  $("uploadStatus").textContent = "Inspecting columns...";
+
   const fd = new FormData();
   fd.append("file", file);
+  const res = await fetch("/api/inspect-upload", { method: "POST", body: fd });
+  const data = await res.json();
+  if (!res.ok) {
+    $("uploadStatus").style.color = "var(--coral)";
+    $("uploadStatus").textContent = data.detail || "Could not read file.";
+    return;
+  }
+
+  $("uploadStatus").textContent = "";
+  $("inspectMeta").textContent = `${data.filename} · ${data.row_count} rows · ${data.raw_columns.length} columns detected`;
+
+  const det = data.detected_columns || {};
+  populateMappingSelect("mapAccount", data.raw_columns, det.account_name, false);
+  populateMappingSelect("mapMrr", data.raw_columns, det.mrr, true);
+  populateMappingSelect("mapCogs", data.raw_columns, det.cogs, false);
+  populateMappingSelect("mapUsage", data.raw_columns, det.usage_units, false);
+  populateMappingSelect("mapCac", data.raw_columns, det.cac, false);
+  populateMappingSelect("mapSegment", data.raw_columns, det.segment, false);
+  populateMappingSelect("mapChurned", data.raw_columns, det.churned, false);
+
+  $("secondaryFileInput").value = "";
+  $("totalMonthlyCogsInput").value = "";
+  $("avgCacInput").value = "";
+  $("uploadStep1").hidden = true;
+  $("uploadStep2").hidden = false;
+}
+
+async function submitMappedUpload() {
+  if (!state.pendingFile) return;
+  $("uploadStatus").style.color = "var(--royal)";
+  $("uploadStatus").textContent = "Running forensic unit-economics pipeline...";
+
+  const fd = new FormData();
+  fd.append("file", state.pendingFile);
+  fd.append("account_name", $("mapAccount").value);
+  fd.append("mrr", $("mapMrr").value);
+  fd.append("cogs", $("mapCogs").value);
+  fd.append("usage_units", $("mapUsage").value);
+  fd.append("cac", $("mapCac").value);
+  fd.append("segment", $("mapSegment").value);
+  fd.append("churned", $("mapChurned").value);
+  fd.append("revenue_period", $("mapPeriod").value);
+
+  const totalCogs = $("totalMonthlyCogsInput").value.trim();
+  if (totalCogs !== "") fd.append("total_monthly_cogs", totalCogs);
+
+  const avgCac = $("avgCacInput").value.trim();
+  if (avgCac !== "") fd.append("avg_cac_override", avgCac);
+
+  const secFile = $("secondaryFileInput").files[0];
+  if (secFile) fd.append("secondary_file", secFile);
 
   const res = await fetch("/api/upload-csv", { method: "POST", body: fd });
   const data = await res.json();
@@ -922,16 +1127,33 @@ async function handleFileUpload(file) {
 
   state.customRows = data.rows;
   state.datasetName = data.dataset_name;
+  state.dataQuality = data.data_quality;
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        rows: data.rows,
+        datasetName: data.dataset_name,
+        dataQuality: data.data_quality,
+        defaults: data.suggested_defaults,
+      })
+    );
+  } catch (_e) {}
+
   applyDefaultsToInputs(data.suggested_defaults);
   resetStrategicSliders();
   await fetchPresets(false);
+
   $("uploadStatus").style.color = "var(--mint)";
-  $("uploadStatus").textContent = `Loaded ${data.row_count} accounts from ${data.dataset_name}!`;
+  $("uploadStatus").textContent = `Loaded ${data.row_count} accounts!`;
   setTimeout(() => {
     $("uploadModal").hidden = true;
     runAnalysis();
-  }, 500);
+    showToast(`Audited ${data.row_count} accounts from ${data.dataset_name}`);
+  }, 350);
 }
+
+/* ==================== EVENTS & ACTIONS ==================== */
 
 function bindEvents() {
   document.querySelectorAll(".nav-pill[data-tab]").forEach((btn) => {
@@ -954,12 +1176,26 @@ function bindEvents() {
     if (val === "__custom__") return;
     state.customRows = null;
     state.datasetName = null;
+    state.dataQuality = null;
     state.presetId = val;
+    localStorage.removeItem(STORAGE_KEY);
+    updateDataQualityBanner();
     const p = state.presets.find((x) => x.id === val);
     if (p) applyDefaultsToInputs(p.defaults);
     resetStrategicSliders();
     await runAnalysis();
     if ($("tab-stress").classList.contains("active")) runStressTest();
+  });
+
+  $("clearCustomBtn").addEventListener("click", async () => {
+    state.customRows = null;
+    state.datasetName = null;
+    state.dataQuality = null;
+    localStorage.removeItem(STORAGE_KEY);
+    await fetchPresets(true);
+    resetStrategicSliders();
+    await runAnalysis();
+    showToast("Cleared custom ledger");
   });
 
   $("currencyToggle").querySelectorAll("button").forEach((btn) => {
@@ -1003,9 +1239,33 @@ function bindEvents() {
     updateSliderReadouts();
     runAnalysis();
     if ($("tab-stress").classList.contains("active")) runStressTest();
+    showToast(`Applied Pareto Optimal (${rec.label})`);
+  });
+
+  $("copySummaryBtn").addEventListener("click", async () => {
+    const d = state.analysis;
+    if (!d) return;
+    const s = d.forensics.summary;
+    const k = d.montecarlo.kpis;
+    const rec = d.pareto?.recommended;
+    const text = [
+      `UnitVector Audit — ${d.dataset_name} (${d.currency})`,
+      `• Active ARR: ${fmtMoney(s.total_arr)} | Gross Margin: ${s.blended_gm_pct}%`,
+      `• Annual Whale Bleed: ${fmtMoney(s.annual_bleed)} across ${s.toxic_count} negative-margin accounts`,
+      `• 24m Cash Survival: ${k.survival_probability_pct}% (${k.median_runway_label})`,
+      `• Implied EV (P50): ${fmtMoney(k.implied_ev_p50)} (${k.implied_multiple_p50}x EV/ARR) | Rule of 40: ${k.rule_of_40}%`,
+      rec ? `• Pareto Optimal Pricing: ${rec.label} -> ${rec.blended_gm_pct}% GM | ${fmtMoney(rec.implied_ev)} 24m EV` : "",
+    ].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied investor summary to clipboard!");
+    } catch (_e) {
+      showToast("Summary ready");
+    }
   });
 
   $("exportPdfBtn").addEventListener("click", async () => {
+    showToast("Generating Boardroom PDF Memo...");
     const res = await fetch("/api/export-pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1015,8 +1275,13 @@ function bindEvents() {
         levers: readLevers(),
         custom_rows: state.customRows,
         dataset_name: state.datasetName,
+        data_quality: state.dataQuality,
       }),
     });
+    if (!res.ok) {
+      showToast("PDF export failed");
+      return;
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1047,14 +1312,27 @@ function bindEvents() {
 
   $("openUploadBtn").addEventListener("click", () => {
     $("uploadStatus").textContent = "";
+    $("uploadStep1").hidden = false;
+    $("uploadStep2").hidden = true;
+    $("csvFileInput").value = "";
     $("uploadModal").hidden = false;
   });
   $("closeUploadBtn").addEventListener("click", () => ($("uploadModal").hidden = true));
+  $("backUploadStepBtn").addEventListener("click", () => {
+    $("uploadStep1").hidden = false;
+    $("uploadStep2").hidden = true;
+    $("uploadStatus").textContent = "";
+  });
+  $("confirmUploadBtn").addEventListener("click", submitMappedUpload);
   $("browseFileLink").addEventListener("click", () => $("csvFileInput").click());
-  $("csvFileInput").addEventListener("change", (e) => handleFileUpload(e.target.files[0]));
+  $("csvFileInput").addEventListener("change", (e) => inspectPrimaryFile(e.target.files[0]));
   $("downloadSampleLink").addEventListener("click", (e) => {
     e.preventDefault();
     window.location.href = `/api/sample-csv/${state.presetId}?currency=${state.currency}`;
+  });
+  $("downloadMinimalLink").addEventListener("click", (e) => {
+    e.preventDefault();
+    window.location.href = `/api/sample-csv/minimal?currency=${state.currency}`;
   });
 
   const dz = $("dropzone");
@@ -1066,7 +1344,16 @@ function bindEvents() {
   dz.addEventListener("drop", (e) => {
     e.preventDefault();
     dz.classList.remove("dragover");
-    if (e.dataTransfer.files.length) handleFileUpload(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files.length) inspectPrimaryFile(e.dataTransfer.files[0]);
+  });
+
+  $("closeAccountBtn").addEventListener("click", () => ($("accountModal").hidden = true));
+  $("acctModalApplyCapBtn").addEventListener("click", () => {
+    $("overageCap").value = 85;
+    updateSliderReadouts();
+    $("accountModal").hidden = true;
+    runAnalysis();
+    showToast("Simulated P85 Usage Cap");
   });
 
   window.addEventListener("resize", () => {
@@ -1078,6 +1365,23 @@ function bindEvents() {
 (async function init() {
   bindEvents();
   bindTooltips();
-  await fetchPresets(true);
+
+  const params = new URLSearchParams(window.location.search);
+  const qPreset = params.get("preset");
+  if (qPreset && ["apex_ai", "paypulse", "scalegrid"].includes(qPreset)) {
+    state.presetId = qPreset;
+  } else {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved && Array.isArray(saved.rows) && saved.rows.length) {
+        state.customRows = saved.rows;
+        state.datasetName = saved.datasetName || "Saved Custom Ledger";
+        state.dataQuality = saved.dataQuality || null;
+        if (saved.defaults) applyDefaultsToInputs(saved.defaults);
+      }
+    } catch (_e) {}
+  }
+
+  await fetchPresets(!state.customRows);
   await runAnalysis();
 })();

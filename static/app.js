@@ -355,9 +355,9 @@ function drawFanChart() {
 
   ctx.save();
   ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.10)";
   ctx.font = "11px JetBrains Mono, monospace";
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   ctx.textAlign = "right";
   for (let i = 0; i <= 4; i++) {
     const val = minY + ((maxY - minY) * i) / 4;
@@ -374,13 +374,13 @@ function drawFanChart() {
     const y0 = yOf(0);
     ctx.save();
     ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
+    ctx.strokeStyle = "rgba(225, 29, 72, 0.65)";
     ctx.beginPath();
     ctx.moveTo(pad.left, y0);
     ctx.lineTo(w - pad.right, y0);
     ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = "#f43f5e";
+    ctx.fillStyle = "#e11d48";
     ctx.textAlign = "left";
     ctx.font = "bold 10px Inter, sans-serif";
     ctx.fillText("CASH ZERO BOUNDARY", pad.left + 8, y0 - 6);
@@ -401,8 +401,8 @@ function drawFanChart() {
     ctx.fill();
   };
 
-  drawBand(fan.p5, fan.p95, isCash ? "rgba(99, 102, 241, 0.14)" : "rgba(16, 185, 129, 0.14)");
-  drawBand(fan.p25, fan.p75, isCash ? "rgba(99, 102, 241, 0.28)" : "rgba(16, 185, 129, 0.28)");
+  drawBand(fan.p5, fan.p95, isCash ? "rgba(67, 56, 202, 0.13)" : "rgba(22, 163, 74, 0.13)");
+  drawBand(fan.p25, fan.p75, isCash ? "rgba(67, 56, 202, 0.25)" : "rgba(22, 163, 74, 0.25)");
 
   ctx.beginPath();
   months.forEach((m, i) => {
@@ -410,11 +410,11 @@ function drawFanChart() {
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
-  ctx.strokeStyle = isCash ? "#818cf8" : "#10b981";
+  ctx.strokeStyle = isCash ? "#4338ca" : "#16a34a";
   ctx.lineWidth = 2.6;
   ctx.stroke();
 
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   ctx.font = "11px JetBrains Mono, monospace";
   ctx.textAlign = "center";
   months.forEach((m, i) => {
@@ -452,13 +452,13 @@ function drawTornadoChart() {
   const scalePos = (plotW * 0.52) / maxAbs;
   const scaleNeg = (plotW * 0.40) / maxAbs;
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.18)";
   ctx.beginPath();
   ctx.moveTo(zeroX, pad.top);
   ctx.lineTo(zeroX, h - pad.bottom);
   ctx.stroke();
 
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   ctx.font = "10px JetBrains Mono, monospace";
   ctx.textAlign = "center";
   ctx.fillText(`-${fmtShortAxis(maxAbs)}`, pad.left + 18, h - 6);
@@ -473,19 +473,19 @@ function drawTornadoChart() {
     const cy = pad.top + idx * rowH + rowH / 2;
     const y = cy - barH / 2;
 
-    ctx.fillStyle = "#a1acc2";
+    ctx.fillStyle = "#334155";
     ctx.font = "11px Inter, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(r.lever, pad.left - 10, cy + 4);
 
     if (r.ev_downside < 0) {
       const bw = Math.abs(r.ev_downside) * scaleNeg;
-      ctx.fillStyle = "rgba(244, 63, 94, 0.80)";
+      ctx.fillStyle = "rgba(225, 29, 72, 0.82)";
       ctx.fillRect(zeroX - bw, y, bw, barH);
     }
     if (r.ev_upside > 0) {
       const bw = r.ev_upside * scalePos;
-      ctx.fillStyle = "rgba(99, 102, 241, 0.88)";
+      ctx.fillStyle = "rgba(67, 56, 202, 0.85)";
       ctx.fillRect(zeroX, y, bw, barH);
     }
     hitboxes.push({ y1: y, y2: y + barH, row: r, cy });
@@ -534,12 +534,12 @@ function drawScatterChart() {
   ctx.lineTo(xOf(maxVal), yOf(maxVal));
   ctx.lineTo(xOf(0), yOf(maxVal));
   ctx.closePath();
-  ctx.fillStyle = "rgba(244, 63, 94, 0.08)";
+  ctx.fillStyle = "rgba(225, 29, 72, 0.06)";
   ctx.fill();
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.08)";
   ctx.font = "10.5px JetBrains Mono, monospace";
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   for (let i = 0; i <= 4; i++) {
     const v = (maxVal * i) / 4;
     ctx.beginPath();
@@ -554,7 +554,7 @@ function drawScatterChart() {
 
   ctx.save();
   ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = "#f43f5e";
+  ctx.strokeStyle = "#e11d48";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(xOf(0), yOf(0));
@@ -562,7 +562,7 @@ function drawScatterChart() {
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = "#fda4af";
+  ctx.fillStyle = "#be123c";
   ctx.font = "bold 10px Inter, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText("LOSS ZONE (COGS > MRR)", pad.left + 8, pad.top + 14);
@@ -576,10 +576,10 @@ function drawScatterChart() {
     ctx.beginPath();
     ctx.arc(x, y, isToxic ? 4.8 : 3.5, 0, Math.PI * 2);
     ctx.fillStyle = isToxic
-      ? "rgba(244, 63, 94, 0.92)"
+      ? "rgba(225, 29, 72, 0.90)"
       : isSqueezed
-      ? "rgba(245, 158, 11, 0.85)"
-      : "rgba(16, 185, 129, 0.72)";
+      ? "rgba(217, 119, 6, 0.85)"
+      : "rgba(22, 163, 74, 0.78)";
     ctx.fill();
     pts.push({ x, y, acct: a });
   });
@@ -602,9 +602,9 @@ function drawLorenzChart() {
   const xOf = (p) => pad.left + (p / 100) * plotW;
   const yOf = (p) => pad.top + (1 - p / 100) * plotH;
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.08)";
   ctx.font = "10.5px JetBrains Mono, monospace";
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   for (let p = 0; p <= 100; p += 25) {
     ctx.beginPath();
     ctx.moveTo(pad.left, yOf(p));
@@ -618,7 +618,7 @@ function drawLorenzChart() {
 
   ctx.save();
   ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+  ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
   ctx.beginPath();
   ctx.moveTo(xOf(0), yOf(0));
   ctx.lineTo(xOf(100), yOf(100));
@@ -631,7 +631,7 @@ function drawLorenzChart() {
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   });
-  ctx.strokeStyle = "#06b6d4";
+  ctx.strokeStyle = "#0284c7";
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
@@ -640,7 +640,7 @@ function drawLorenzChart() {
     const x = xOf(pt.pop_pct), y = yOf(pt.rev_pct);
     ctx.beginPath();
     ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#22d3ee";
+    ctx.fillStyle = "#0284c7";
     ctx.fill();
     pts.push({ x, y, pt });
   });
@@ -800,9 +800,9 @@ function drawParetoChart() {
   const xOf = (gm) => pad.left + ((gm - minX) / Math.max(1, maxX - minX)) * plotW;
   const yOf = (ev) => pad.top + (1 - (ev - minY) / Math.max(1, maxY - minY)) * plotH;
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.08)";
   ctx.font = "11px JetBrains Mono, monospace";
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   for (let i = 0; i <= 4; i++) {
     const yv = minY + ((maxY - minY) * i) / 4;
     ctx.beginPath();
@@ -825,21 +825,21 @@ function drawParetoChart() {
     ctx.beginPath();
     ctx.arc(x, y, isRec ? 8 : p.is_current ? 6.5 : 4.8, 0, Math.PI * 2);
     ctx.fillStyle = isRec
-      ? "#10b981"
+      ? "#16a34a"
       : p.is_current
-      ? "#f59e0b"
+      ? "#d97706"
       : p.price_lift_pct === 0
-      ? "rgba(6, 182, 212, 0.78)"
+      ? "rgba(2, 132, 199, 0.80)"
       : p.price_lift_pct === 8
-      ? "rgba(99, 102, 241, 0.85)"
-      : "rgba(244, 63, 94, 0.78)";
+      ? "rgba(67, 56, 202, 0.85)"
+      : "rgba(225, 29, 72, 0.80)";
     ctx.fill();
 
     if (isRec) {
-      ctx.strokeStyle = "#ecfdf5";
+      ctx.strokeStyle = "#1e2433";
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = "#10b981";
+      ctx.fillStyle = "#15803d";
       ctx.font = "bold 11px Inter, sans-serif";
       const placeLeft = x > pad.left + plotW * 0.62;
       ctx.textAlign = placeLeft ? "right" : "left";
@@ -885,10 +885,10 @@ function renderStressTab() {
   if (!st || !st.scenarios?.length) return;
   const scenarios = st.scenarios;
   const colors = {
-    status_quo: "#6b768d",
-    active: "#06b6d4",
-    pareto: "#10b981",
-    black_swan: "#f43f5e",
+    status_quo: "#64748b",
+    active: "#0284c7",
+    pareto: "#16a34a",
+    black_swan: "#e11d48",
   };
 
   const canvas = $("stressCanvas");
@@ -904,9 +904,9 @@ function renderStressTab() {
   const xOf = (m) => pad.left + (m / Math.max(1, months.length - 1)) * plotW;
   const yOf = (v) => pad.top + (1 - (v - minY) / Math.max(1, maxY - minY)) * plotH;
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.08)";
   ctx.font = "11px JetBrains Mono, monospace";
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   for (let i = 0; i <= 4; i++) {
     const val = minY + ((maxY - minY) * i) / 4;
     ctx.beginPath();
@@ -920,7 +920,7 @@ function renderStressTab() {
   if (minY < 0 && maxY > 0) {
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+    ctx.strokeStyle = "rgba(225, 29, 72, 0.55)";
     ctx.beginPath();
     ctx.moveTo(pad.left, yOf(0));
     ctx.lineTo(w - pad.right, yOf(0));
@@ -935,17 +935,17 @@ function renderStressTab() {
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = colors[sc.id] || "#fff";
+    ctx.strokeStyle = colors[sc.id] || "#1e2433";
     ctx.lineWidth = sc.id === "pareto" || sc.id === "active" ? 2.6 : 2.0;
     ctx.stroke();
 
-    ctx.fillStyle = colors[sc.id] || "#fff";
+    ctx.fillStyle = colors[sc.id] || "#1e2433";
     ctx.font = "bold 11px Inter, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(`\u25CF ${sc.label}`, pad.left + idx * 175, 14);
   });
 
-  ctx.fillStyle = "#6b768d";
+  ctx.fillStyle = "#64748b";
   ctx.font = "11px JetBrains Mono, monospace";
   ctx.textAlign = "center";
   months.forEach((m, i) => {

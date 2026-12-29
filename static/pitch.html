@@ -49,15 +49,20 @@
       border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 13px;
     }
     .field.full { grid-column: 1 / -1; }
-    .form-feedback { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; display: none; }
-    .form-feedback.ok { display: block; background: var(--emerald-soft); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
-    .form-feedback.err { display: block; background: var(--rose-soft); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .form-feedback { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; display: none; font-weight: 600; }
+    .form-feedback.ok { display: block; background: var(--emerald-soft); border: 1px solid rgba(22, 163, 74, 0.35); color: #065f46; }
+    .form-feedback.err { display: block; background: var(--rose-soft); border: 1px solid rgba(225, 29, 72, 0.35); color: #9f1239; }
     @media (max-width: 920px) {
       .pitch-hero, .section-grid, .section-grid-2, .loop-steps, .stat-row, .form-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
   <header class="site-nav">
     <a href="/" class="brand-link">
       <span class="brand-badge">UV</span>

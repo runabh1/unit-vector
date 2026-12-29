@@ -21,19 +21,24 @@
     }
     .mono { font-family: var(--font-mono); font-size: 12px; }
     .btn-danger {
-      background: rgba(244, 63, 94, 0.16); color: #fda4af;
-      border: 1px solid rgba(244, 63, 94, 0.45);
+      background: var(--rose-soft); color: #be123c;
+      border: 1px solid rgba(225, 29, 72, 0.35);
     }
-    .btn-danger:hover { background: rgba(244, 63, 94, 0.28); color: #fff; }
+    .btn-danger:hover { background: #e11d48; color: #fff; }
     .confirm-msg {
       margin-top: 10px; padding: 10px 12px; border-radius: 8px;
       font-size: 12.5px; display: none;
     }
-    .confirm-msg.show { display: block; background: var(--emerald-soft); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .confirm-msg.show { display: block; background: var(--emerald-soft); border: 1px solid rgba(22, 163, 74, 0.35); color: #065f46; }
     @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
   <header class="site-nav">
     <a href="/" class="brand-link">
       <span class="brand-badge">UV</span>
@@ -114,7 +119,7 @@
       <p style="margin-bottom:12px">
         For strict enterprise compliance, UnitVector runs cleanly offline inside your own container or laptop with zero outbound network access:
       </p>
-      <pre class="mono" style="background:var(--bg-input);border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;color:#cbd5e1;margin:0">git clone https://github.com/runabh1/unit-vector.git &amp;&amp; cd unit-vector
+      <pre class="mono" style="background:var(--bg-input);border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;color:var(--text);margin:0">git clone https://github.com/runabh1/unit-vector.git &amp;&amp; cd unit-vector
 pip install -r requirements.txt
 uvicorn app:app --host 127.0.0.1 --port 8080</pre>
     </section>

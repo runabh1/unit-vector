@@ -2,7 +2,8 @@
 
 All notable changes for transforming **UnitVector** into an investor-grade AI-SaaS margin forensics prototype.
 
-## Post-Launch Polish — Cross-Page Consistency & Caching Fixes
+## Light Creamy UI & Post-Launch Consistency Polish
+- Restored the light creamy frosted-glass visual theme across all 5 surfaces (`/`, `/app`, `/pitch`, `/pricing`, `/privacy`) via `static/theme.css`, `static/landing.css`, `static/styles.css`, light-mode canvas palettes in `static/app.js`, and the 3D animated ribbon hero card (`static/assets/hero_3d.jpg`) on `/` wired dynamically to live sample metrics.
 - Unified USD-to-INR conversion across all datasets, pricing tiers, and templates (`INR_SCALE = 83.0` instead of mixing `36.0` and `80.0`).
 - Unified 4,000-path Monte Carlo simulation count across `/`, `/app`, `/pitch`, and `/api/export-pdf` (`engine/montecarlo.py`, `app.py`, `static/landing.js`, `static/pitch.html`), and exposed both `implied_current_multiple_p50` (Active ARR multiple) and `implied_multiple_p50` (Yr-2 ARR multiple) so EV multiples are transparent everywhere.
 - Aligned all overage cap references cleanly on **`P60`** (matching the Pareto-optimal `+16% / P60 Cap` recommendation) across `engine/montecarlo.py`, `app.py`, `static/index.html`, `static/app.js`, `static/pitch.html`, `static/pricing.html`, and `README.md`.

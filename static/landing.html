@@ -4,12 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UnitVector — AI-SaaS Margin Forensics &amp; Pricing Optimization</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'%3EUV%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/theme.css" />
   <link rel="stylesheet" href="/static/landing.css" />
 </head>
 <body>
-  <!-- Cold-start splash screen (clears once /api/ping responds) -->
+  <!-- Ambient Kinetic Mist Orbs -->
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Cold-start splash screen (clears only once backend + sample metrics finish loading) -->
   <div class="cold-splash" id="coldSplash" role="status" aria-live="polite">
     <div class="cold-box">
       <div class="brand-badge" style="margin:0 auto 10px">UV</div>
@@ -38,15 +45,15 @@
   </header>
 
   <main class="page-container">
-    <!-- Phase 1 Hero -->
+    <!-- Phase 1 Hero + Beloved Light Creamy 3D Animated Ribbon Visual -->
     <section class="hero-grid">
       <div class="hero-copy">
         <div class="pill-sample">PROTOTYPE &middot; SINGLE-SESSION DEMO &middot; ZERO UPLOAD REQUIRED</div>
-        <h1>Your best customers might be your biggest losses.</h1>
+        <h1>Your best customers might be your <span class="text-gradient">biggest losses</span>.</h1>
         <p class="hero-sub">
           Flat AI-SaaS pricing hides silent gross-margin bleed: power users burn more in LLM tokens, GPU inference,
           and support COGS than they pay in MRR. <strong>UnitVector</strong> finds every negative-margin account and
-          models the exact usage cap &amp; price fix in under 30 seconds.
+          models the exact P60 usage cap &amp; price fix in under 30 seconds.
         </p>
 
         <div class="hero-ctas">
@@ -56,48 +63,109 @@
 
         <div class="honest-note">
           No fake logos or testimonials. Every metric below is computed live from our synthetic 200-customer AI-SaaS dataset
-          (<span class="pill-sample" style="padding:1px 6px">Sample Data</span>) or your own uploaded CSV.
+          (<span class="pill-sample" style="padding:1px 7px">Sample Data</span>) or your own uploaded CSV.
         </div>
       </div>
 
-      <!-- Live Computed Sample Audit Preview Card -->
-      <div class="preview-card panel-card">
-        <div class="preview-head">
-          <div>
-            <strong>Live Sample Audit Preview</strong>
-            <div class="preview-meta" id="previewMeta">Synthetic 200-Account AI-SaaS Ledger &middot; Sample Data</div>
+      <!-- Studio 3D Creamy Glass Ribbon Visual with Flowing Light Strap -->
+      <div class="hero-visual">
+        <div class="hero-showcase" id="heroTiltCard">
+          <div class="hero-3d-frame">
+            <img src="/static/assets/hero_3d.jpg" alt="3D Glassmorphic Margin &amp; Valuation Analytics" class="hero-3d-img" />
+            <svg class="ribbon-overlay" viewBox="0 0 1000 562.5" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <filter id="ribbonGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <linearGradient id="pulseGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0" />
+                  <stop offset="45%" stop-color="#ffffff" stop-opacity="0.95" />
+                  <stop offset="70%" stop-color="#34d399" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 256 444 C 298 372, 336 338, 372 342 C 406 346, 428 366, 456 355 C 496 338, 536 226, 586 206 C 614 195, 628 228, 654 218 C 686 205, 722 148, 746 98"
+                fill="none"
+                stroke="url(#pulseGrad)"
+                stroke-width="7.5"
+                stroke-linecap="round"
+                filter="url(#ribbonGlow)"
+                class="strap-flow-streak"
+              />
+              <path
+                d="M 256 444 C 298 372, 336 338, 372 342 C 406 346, 428 366, 456 355 C 496 338, 536 226, 586 206 C 614 195, 628 228, 654 218 C 686 205, 722 148, 746 98"
+                fill="none"
+                stroke="url(#pulseGrad)"
+                stroke-width="4"
+                stroke-linecap="round"
+                class="strap-flow-streak strap-flow-delay"
+              />
+            </svg>
           </div>
-          <div class="curr-toggle" role="group" aria-label="Preview currency">
-            <button type="button" data-curr="INR" class="active">&#8377; INR</button>
-            <button type="button" data-curr="USD">$ USD</button>
+
+          <div class="float-widget float-lottie">
+            <span>Live Sample Lift</span>
+            <strong id="heroFloatLift">Computing&hellip;</strong>
+          </div>
+
+          <div class="float-widget float-outcome">
+            <div class="outcome-row">
+              <span class="outcome-dot"></span>
+              <span>Blended Gross Margin (Sample Data)</span>
+            </div>
+            <div class="outcome-nums">
+              <span class="old-val" id="heroOutcomeOld">38.7%</span>
+              <span class="arrow">&rarr;</span>
+              <span class="new-val" id="heroOutcomeNew">60.0%</span>
+            </div>
+            <div class="outcome-sub" id="heroOutcomeEv">Pareto P60 Cap + Optimal Tier</div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="preview-stats">
-          <div class="pstat">
-            <span>Monthly Bleed (Sample Data)</span>
-            <strong class="neg" id="pvBleed">Computing&hellip;</strong>
-          </div>
-          <div class="pstat">
-            <span>Negative-Margin Accounts</span>
-            <strong class="neg" id="pvToxic">Computing&hellip;</strong>
-          </div>
-          <div class="pstat">
-            <span>Margin Today &rarr; Fix</span>
-            <strong class="pos" id="pvMargin">Computing&hellip;</strong>
-          </div>
-          <div class="pstat">
-            <span>Annualised Savings</span>
-            <strong class="pos" id="pvSavings">Computing&hellip;</strong>
-          </div>
+    <!-- Full-Width Live Computed Sample Audit Preview Card -->
+    <section class="preview-card panel-card">
+      <div class="preview-head">
+        <div>
+          <strong>Live Sample Audit Preview</strong>
+          <div class="preview-meta" id="previewMeta">Synthetic 200-Account AI-SaaS Ledger &middot; Sample Data (Computed via FastAPI)</div>
         </div>
-
-        <div class="preview-plain" id="pvPlain">Loading live simulation from /api/analyze&hellip;</div>
-
-        <div class="preview-foot">
-          <span id="liveAuditCounter">Loading session stats&hellip;</span>
-          <a href="/app?sample=1" class="btn btn-primary" style="padding:6px 12px;font-size:12px">Open Full War-Room &rarr;</a>
+        <div class="curr-toggle" role="group" aria-label="Preview currency">
+          <button type="button" data-curr="INR" class="active">&#8377; INR</button>
+          <button type="button" data-curr="USD">$ USD</button>
         </div>
+      </div>
+
+      <div class="preview-stats">
+        <div class="pstat">
+          <span>Monthly Bleed (Sample Data)</span>
+          <strong class="neg" id="pvBleed">Computing&hellip;</strong>
+        </div>
+        <div class="pstat">
+          <span>Negative-Margin Accounts</span>
+          <strong class="neg" id="pvToxic">Computing&hellip;</strong>
+        </div>
+        <div class="pstat">
+          <span>Margin Today &rarr; Fix</span>
+          <strong class="pos" id="pvMargin">Computing&hellip;</strong>
+        </div>
+        <div class="pstat">
+          <span>Annualised Savings</span>
+          <strong class="pos" id="pvSavings">Computing&hellip;</strong>
+        </div>
+      </div>
+
+      <div class="preview-plain" id="pvPlain">Loading live simulation from /api/analyze&hellip;</div>
+
+      <div class="preview-foot">
+        <span id="liveAuditCounter">Loading session stats&hellip;</span>
+        <a href="/app?sample=1" class="btn btn-primary" style="padding:7px 14px;font-size:12px">Open Full War-Room &rarr;</a>
       </div>
     </section>
 
@@ -115,25 +183,25 @@
       </div>
       <div class="story-step panel-card">
         <span class="step-num">03 &middot; FIX</span>
-        <h3>Simulate Usage Caps &amp; Elasticity</h3>
-        <p>Sweep 27 hybrid pricing regimes across low/mid/high churn elasticity to find the Pareto-optimal fix.</p>
+        <h3>Simulate Usage Caps</h3>
+        <p>Test base price lifts, P60 usage caps, and churn elasticity across a 27-point Pareto frontier.</p>
       </div>
       <div class="story-step panel-card">
-        <span class="step-num">04 &middot; PROOF</span>
-        <h3>4,000 Paths + Board Memo PDF</h3>
-        <p>Translate Monte Carlo cash survival into plain English and export a shareable 2-page PDF board memo.</p>
+        <span class="step-num">04 &middot; MONEY SAVED</span>
+        <h3>4,000-Path Runway &amp; PDF</h3>
+        <p>See plain-English survival odds and download a clean 2-page PDF board memo in one click.</p>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div>UnitVector &middot; Prototype Stage &middot; Zero-Egress Local CSV Forensics</div>
+    <span>UnitVector &middot; Prototype Stage &middot; Single-Session Demo</span>
     <div style="display:flex;gap:16px">
-      <a href="/app">Live Demo</a>
+      <a href="/app?sample=1">Workspace</a>
       <a href="/pitch">Investor Pitch</a>
       <a href="/pricing">Pricing</a>
-      <a href="/privacy">Privacy &amp; Delete Data</a>
-      <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener">GitHub</a>
+      <a href="/privacy">Data Privacy</a>
+      <a href="https://github.com/runabh1/unit-vector" target="_blank" rel="noopener noreferrer">GitHub</a>
     </div>
   </footer>
 

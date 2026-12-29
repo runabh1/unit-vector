@@ -1,4 +1,4 @@
-/* UnitVector Landing — Cold-Start Splash, Live Sample Preview & Privacy-Friendly Analytics */
+/* UnitVector Landing — Cold-Start Splash, Live Sample Preview, 3D Hero Badges & Privacy-Friendly Analytics */
 
 (function () {
   let currency = "INR";
@@ -59,14 +59,26 @@
       if (!res.ok) return;
       const data = await res.json();
       const s = data.forensics.summary;
+      const k = data.montecarlo.kpis;
       const rec = data.pareto.recommended || {};
-      const fixGm = rec.blended_gm_pct ?? s.blended_gm_pct;
+      const fixGm = Number(rec.blended_gm_pct ?? s.blended_gm_pct);
+      const liftPp = (fixGm - Number(s.baseline_gm_pct)).toFixed(1);
 
       document.getElementById("pvBleed").textContent = `${fmtMoney(s.baseline_monthly_bleed)}/mo`;
       document.getElementById("pvToxic").textContent = `${s.toxic_count} / ${s.account_count}`;
-      document.getElementById("pvMargin").textContent = `${s.baseline_gm_pct.toFixed(1)}% \u2192 ${Number(fixGm).toFixed(1)}%`;
+      document.getElementById("pvMargin").textContent = `${s.baseline_gm_pct.toFixed(1)}% \u2192 ${fixGm.toFixed(1)}%`;
       document.getElementById("pvSavings").textContent = `${fmtMoney(data.annualized_savings)}/yr`;
-      document.getElementById("pvPlain").textContent = data.montecarlo.kpis.plain_english_survival;
+      document.getElementById("pvPlain").textContent = k.plain_english_survival;
+
+      // Sync floating 3D hero badges identically with live sample math
+      const liftEl = document.getElementById("heroFloatLift");
+      const oldEl = document.getElementById("heroOutcomeOld");
+      const newEl = document.getElementById("heroOutcomeNew");
+      const evEl = document.getElementById("heroOutcomeEv");
+      if (liftEl) liftEl.textContent = `+${liftPp}pp GM Lift`;
+      if (oldEl) oldEl.textContent = `${s.baseline_gm_pct.toFixed(1)}%`;
+      if (newEl) newEl.textContent = `${fixGm.toFixed(1)}%`;
+      if (evEl) evEl.textContent = `${rec.label || "+16% / P60 Cap"} · Saves ${fmtMoney(data.annualized_savings)}/yr`;
     } catch (_e) {}
   }
 
@@ -83,6 +95,20 @@
       document.getElementById("liveAuditCounter").textContent =
         `Sample audits run (${modeTag}): ${stats.sample_audits_run} · Waitlist: ${stats.waitlist_signups}`;
     } catch (_e) {}
+  }
+
+  // Subtle 3D tilt on hero showcase frame
+  const tiltCard = document.getElementById("heroTiltCard");
+  if (tiltCard) {
+    tiltCard.addEventListener("mousemove", (e) => {
+      const r = tiltCard.getBoundingClientRect();
+      const dx = (e.clientX - r.left) / r.width - 0.5;
+      const dy = (e.clientY - r.top) / r.height - 0.5;
+      tiltCard.style.transform = `rotateY(${(dx * 5).toFixed(2)}deg) rotateX(${(-dy * 4).toFixed(2)}deg)`;
+    });
+    tiltCard.addEventListener("mouseleave", () => {
+      tiltCard.style.transform = "";
+    });
   }
 
   document.querySelectorAll(".curr-toggle button").forEach((btn) => {

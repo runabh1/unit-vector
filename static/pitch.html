@@ -362,7 +362,8 @@
           fb.textContent = data.detail || "Could not submit form. Check email format.";
           fb.classList.add("err");
         } else {
-          fb.textContent = `Saved (#${data.id}) in SQLite database. ${data.email_sent ? "Confirmation email notification sent." : (data.note || "Email relay not configured on server; submission persisted.")}`;
+          const storeLabel = data.storage_mode === "upstash_redis" ? "Upstash Redis" : "database";
+          fb.textContent = `Request #${data.id} saved (${storeLabel}). ${data.email_sent ? "Confirmation email notification sent." : "Submission persisted — direct founder review enabled."}`;
           fb.classList.add("ok");
           e.target.reset();
           loadRealStatsAndSample();
